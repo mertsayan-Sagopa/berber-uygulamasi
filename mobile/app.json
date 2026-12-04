@@ -11,19 +11,56 @@
     "ios": {
       "bundleIdentifier": "com.berbervakti.app",
       "supportsTablet": false,
-      "config": { "usesNonExemptEncryption": false }
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
-    "web": { "output": "single" },
+    "web": {
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       "expo-font",
       "expo-image",
       "expo-status-bar",
       "expo-notifications",
-      ["expo-camera", { "cameraPermission": "Dükkân QR kodunu okumak için kamera kullanılır.", "microphonePermission": false, "recordAudioAndroid": false }],
-      ["expo-calendar", { "calendarPermission": "Randevunuzu takviminize eklemek için kullanılır.", "remindersPermission": false }],
-      ["expo-splash-screen", { "backgroundColor": "#0d241c", "image": "./assets/splash.png", "imageWidth": 160 }]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Dükkân QR kodunu okumak için kamera kullanılır.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Randevunuzu takviminize eklemek için kullanılır.",
+          "remindersPermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0d241c",
+          "image": "./assets/splash.png",
+          "imageWidth": 160
+        }
+      ]
     ],
-    "experiments": { "reactCompiler": true }
+    "experiments": {
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "8d6f9cd7-2835-4682-8b94-15f52cf216ea"
+      }
+    },
+    "owner": "furkantunc0"
   }
 }

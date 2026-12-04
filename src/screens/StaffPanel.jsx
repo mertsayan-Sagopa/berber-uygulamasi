@@ -3,15 +3,13 @@ import { Send, NotebookPen, Wallet, LogOut } from 'lucide-react';
 import { BARBERS } from '../data/mockData';
 import { supabase } from '../lib/supabase';
 import { istanbulNow } from '../utils/slots';
+import { NOTE_LABELS, dayOf, dueCustomers, payoutFor } from '../utils/staff';
 import { triggerHaptic } from '../utils/haptics';
 
 const when = new Intl.DateTimeFormat('tr-TR', {
   timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 });
-const dayOf = (iso) => istanbulNow(new Date(iso)).date;
-const daysSince = (iso) => Math.floor((Date.now() - new Date(iso)) / 86_400_000);
 const EMPTY_NOTE = { sides: '', top: '', beard: '', product: '', note: '' };
-const NOTE_LABELS = { sides: 'Yanlar', top: 'Üstler', beard: 'Sakal', product: 'Ürün', note: 'Özel not' };
 
 export default function StaffPanel({ showToast }) {
   const [session, setSession] = useState(undefined);
@@ -127,23 +125,9 @@ function Panel({ userId, showToast }) {
   const today = istanbulNow().date;
   const queue = appointments.filter((a) => dayOf(a.starts_at) >= today);
 
-  const due = customers.flatMap((c) => {
-    const mine = appointments.filter((a) => a.customer_id === c.id);
-    const last = mine.filter((a) => a.status === 'completed').at(-1);
-    const hasUpcoming = mine.some((a) => a.status === 'confirmed' && new Date(a.starts_at) > new Date());
-    if (!last || hasUpcoming || daysSince(last.starts_at) < c.visit_cycle_days) return [];
-    return [{ ...c, days: daysSince(last.starts_at) }];
-  });
-
-  const payout = BARBERS.map((barber) => {
-    const done = appointments.filter((a) => a.barber_id === barber.id && a.status === 'completed' && dayOf(a.starts_at) === today);
-    const serviceRevenue = done.reduce((sum, a) => sum + a.price, 0);
-    const productRevenue = sales
-      .filter((s) => s.barber_id === barber.id && dayOf(s.created_at) === today)
-      .reduce((sum, s) => sum + s.price, 0);
-    const share = Math.round(serviceRevenue * barber.commissionRate + productRevenue * 0.15);
-    return { ...barber, cutCount: done.length, serviceRevenue, productRevenue, share };
-  });
+  const due = dueCustomers(customers, appointments);
+  // komisyon oranı web'de hâlâ mockData'dan gelir
+  const payout = payoutFor(BARBERS.map((b) => ({ ...b, commission_rate: b.commissionRate })), appointments, sales);
 
   const customer = customers.find((c) => c.id === customerId) ?? customers[0];
 

@@ -1,7 +1,9 @@
 import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Modal, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import StaffPanel from '../lib/StaffPanel';
 import { Button, Row, s, success, supabase } from '../lib/core';
 import { cancelReminder, startsAt } from '../lib/reminders';
 import { useShop } from '../lib/shop';
@@ -11,6 +13,7 @@ const STATUS = { confirmed: 'Onaylı', completed: 'Tamamlandı', cancelled: 'İp
 export default function More() {
   const { data, bookings, choose } = useShop();
   const { shop } = data;
+  const [panel, setPanel] = useState(false);
   const [mine, setMine] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -79,6 +82,16 @@ export default function More() {
       <View style={s.wrap}>
         {links.map(([label, url]) => <Button key={label} small outline title={label} onPress={() => Linking.openURL(url)} />)}
       </View>
+
+      <Button outline title="Berber Girişi" onPress={() => setPanel(true)} />
+      <Modal visible={panel} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPanel(false)}>
+        <SafeAreaView style={s.screen}>
+          <View style={{ alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 8 }}>
+            <Button small outline title="Kapat" onPress={() => setPanel(false)} />
+          </View>
+          <StaffPanel />
+        </SafeAreaView>
+      </Modal>
     </ScrollView>
   );
 }
