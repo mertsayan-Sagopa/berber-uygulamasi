@@ -14,6 +14,8 @@ import Products from './screens/Products';
 import Cart from './screens/Cart';
 import More from './screens/More';
 import { shopStatus } from './utils/shopHours';
+import { istanbulNow, startsForBarbers, barberStatus } from './utils/slots';
+import BookingSheet from './components/BookingSheet';
 import { triggerHaptic } from './utils/haptics';
 
 function usePersistentState(key, initialValue) {
@@ -37,11 +39,18 @@ function usePersistentState(key, initialValue) {
   return [state, setState];
 }
 
+// Demo rows are dated "today" on first load.
+const seedAppointments = INITIAL_APPOINTMENTS.map((a) => ({
+  ...a,
+  date: istanbulNow().date,
+  duration: SERVICES.find((s) => s.name === a.serviceName).duration,
+}));
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('booking'); // 'booking' | 'styles' | 'products' | 'cart' | 'more'
   const [moreSection, setMoreSection] = useState('referral'); // 'referral' | 'barber' | 'nfc'
 
-  const [appointments, setAppointments] = usePersistentState('mu_appointments_v2', INITIAL_APPOINTMENTS);
+  const [appointments, setAppointments] = usePersistentState('kanso_appointments_v1', seedAppointments);
   const [customers, setCustomers] = usePersistentState('mu_customers_v2', INITIAL_CUSTOMERS);
   const [productSales, setProductSales] = usePersistentState('mu_sales_v2', INITIAL_PRODUCT_SALES);
   const [cart, setCart] = usePersistentState('mu_cart_v2', []);
@@ -49,8 +58,11 @@ export default function App() {
   // Ana ekran (Randevu) state'leri
   const [selectedBarberId, setSelectedBarberId] = useState('any'); // 'any' = Fark Etmez
   const [serviceFilter, setServiceFilter] = useState('Tümü');
-  const [selectedServiceId, setSelectedServiceId] = useState('s1');
-  const [selectedTime, setSelectedTime] = useState('18:30');
+  const [selectedServiceIds, setSelectedServiceIds] = useState([]);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [pickedDate, setPickedDate] = useState(null);
+  const [contact, setContact] = usePersistentState('kanso_contact_v1', { name: '', phone: '' });
+  const [now, setNow] = useState(() => istanbulNow());
   const [selectedStyleNote, setSelectedStyleNote] = useState('');
 
   // Katalog filtre & açı state'leri
@@ -69,22 +81,30 @@ export default function App() {
   };
 
   // Canlı doluluk özeti
-  const availableBarbersCount = BARBERS.filter((b) => b.status === 'available').length;
-  const avgWaitMin = availableBarbersCount > 0 ? 0 : 12;
+  const statuses = Object.fromEntries(BARBERS.map((b) => [b.id, barberStatus(appointments, b.id, now)]));
+  const freeBarbers = BARBERS.filter((b) => statuses[b.id].open && !statuses[b.id].busy);
 
-  // "Fark Etmez" seçiliyse ilk müsait ustayı bul
-  const resolvedBarber = useMemo(() => {
-    if (selectedBarberId !== 'any') {
-      return BARBERS.find((b) => b.id === selectedBarberId) || BARBERS[0];
-    }
-    return BARBERS.find((b) => b.status === 'available') || BARBERS[0];
-  }, [selectedBarberId]);
+  const selectedServices = SERVICES.filter((s) => selectedServiceIds.includes(s.id));
+  const totalDuration = selectedServices.reduce((sum, s) => sum + s.duration, 0);
+  const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
+  const summary = `${selectedServices.length} Hizmet • ${totalDuration} dk`;
+  const barberName = BARBERS.find((b) => b.id === selectedBarberId)?.name ?? 'Fark Etmez';
+  // Satış kaydı için usta: seçili olan, yoksa ilk müsait
+  const resolvedBarber = BARBERS.find((b) => b.id === selectedBarberId) ?? freeBarbers[0] ?? BARBERS[0];
 
-  const takenSlots = useMemo(() => {
-    return appointments
-      .filter((a) => a.barberId === resolvedBarber.id && a.status !== 'completed')
-      .map((a) => a.time);
-  }, [appointments, resolvedBarber.id]);
+  const date = pickedDate && pickedDate >= now.date ? pickedDate : now.date;
+  const starts = startsForBarbers({
+    appointments,
+    barberIds: selectedBarberId === 'any' ? BARBERS.map((b) => b.id) : [selectedBarberId],
+    date,
+    duration: totalDuration,
+    now,
+  });
+
+  const toggleService = (id) => {
+    triggerHaptic('light');
+    setSelectedServiceIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   const filteredServices = useMemo(() => {
     if (serviceFilter === 'Tümü') return SERVICES;
@@ -99,17 +119,20 @@ export default function App() {
     setActiveTab(tab);
   };
 
-  const handleBookAppointment = () => {
+  const handleBookAppointment = (time) => {
+    const barber = BARBERS.find((b) => b.id === starts.get(time));
+    if (!barber) return;
     triggerHaptic('success');
-    const service = SERVICES.find((s) => s.id === selectedServiceId) || SERVICES[0];
     const newAppt = {
       id: `a_${Date.now()}`,
-      customerName: 'Ahmet Demir',
-      phone: '0532 411 22 33',
-      barberId: resolvedBarber.id,
-      serviceName: service.name,
-      price: service.price,
-      time: selectedTime,
+      customerName: contact.name.trim(),
+      phone: contact.phone.trim(),
+      barberId: barber.id,
+      serviceName: selectedServices.map((s) => s.name).join(' + '),
+      price: totalPrice,
+      duration: totalDuration,
+      date,
+      time,
       status: 'confirmed',
       reminderSent: false,
       reminderSentAt: null,
@@ -117,7 +140,9 @@ export default function App() {
     };
     setAppointments((prev) => [newAppt, ...prev]);
     setSelectedStyleNote('');
-    showToast(`Randevu onaylandı: ${resolvedBarber.name} • ${selectedTime}`);
+    setSelectedServiceIds([]);
+    setSheetOpen(false);
+    showToast(`Randevu onaylandı: ${barber.name} • ${time}`);
   };
 
   const handleSelectStyleForBooking = (style) => {
@@ -164,7 +189,7 @@ export default function App() {
       productId: item.id,
       productName: `${item.name} (x${item.qty})`,
       price: item.price * item.qty,
-      customerName: 'Ahmet Demir',
+      customerName: contact.name.trim() || 'Misafir',
       time: nowTime,
     }));
     setProductSales((prev) => [...newSales, ...prev]);
@@ -217,13 +242,16 @@ export default function App() {
 
   const [status, setStatus] = useState(() => shopStatus(new Date()));
   useEffect(() => {
-    const id = setInterval(() => setStatus(shopStatus(new Date())), 60_000);
+    const id = setInterval(() => {
+      setStatus(shopStatus(new Date()));
+      setNow(istanbulNow());
+    }, 30_000);
     return () => clearInterval(id);
   }, []);
 
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${activeTab === 'booking' && selectedServices.length > 0 ? 'has-summary' : ''}`}>
       {/* SADE ÜST BAŞLIK ÇUBUĞU */}
       <header className="topbar">
         <div className="brand">
@@ -253,12 +281,14 @@ export default function App() {
       <div className="live-strip">
         <span>
           <span className="live-dot" />
-          {availableBarbersCount > 0
-            ? `Şu an ${availableBarbersCount} koltuk müsait`
-            : `Tüm koltuklar dolu • Tahmini bekleme ${avgWaitMin} dk`}
+          {!status.open
+            ? 'Şu an kapalıyız • İleri tarihli randevu alabilirsiniz'
+            : freeBarbers.length > 0
+              ? `Şu an ${freeBarbers.length} koltuk müsait`
+              : 'Tüm koltuklar dolu'}
         </span>
         <strong style={{ color: 'var(--brass-light)' }}>
-          {resolvedBarber.name} seçili
+          {barberName} seçili
         </strong>
       </div>
 
@@ -266,7 +296,7 @@ export default function App() {
         {/* ================= 1. ANA EKRAN (RANDEVU) ================= */}
         {activeTab === 'booking' && (
           <Booking
-            {...{ selectedBarberId, setSelectedBarberId, serviceFilter, setServiceFilter, filteredServices, selectedServiceId, setSelectedServiceId, selectedTime, setSelectedTime, selectedStyleNote, resolvedBarber, takenSlots, handleBookAppointment }}
+            {...{ selectedBarberId, setSelectedBarberId, serviceFilter, setServiceFilter, filteredServices, selectedServiceIds, toggleService, selectedStyleNote, statuses }}
           />
         )}
 
@@ -298,6 +328,31 @@ export default function App() {
           />
         )}
       </main>
+
+      {activeTab === 'booking' && selectedServices.length > 0 && (
+        <button
+          type="button"
+          className="summary-bar"
+          onClick={() => {
+            triggerHaptic('medium');
+            setSheetOpen(true);
+          }}
+        >
+          <span>{summary} | {totalPrice} ₺</span>
+          <strong>Saat Seç →</strong>
+        </button>
+      )}
+
+      {sheetOpen && (
+        <BookingSheet
+          today={now.date}
+          starts={[...starts.keys()]}
+          onClose={() => setSheetOpen(false)}
+          setDate={setPickedDate}
+          onConfirm={handleBookAppointment}
+          {...{ date, barberName, summary, contact, setContact }}
+        />
+      )}
 
       {/* ALT SABİT MENÜ */}
       <nav className="bottom-nav">

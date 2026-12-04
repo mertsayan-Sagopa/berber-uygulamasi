@@ -65,10 +65,10 @@ export default function More({ moreSection, setMoreSection, customers, handleCop
 
                 {barberSubTab === 'queue' && (
                   <div className="row-list">
-                    {appointments.map((a) => (
+                    {[...appointments].sort((x, y) => `${x.date} ${x.time}`.localeCompare(`${y.date} ${y.time}`)).map((a) => (
                       <div key={a.id} className="row-item">
                         <div>
-                          <div style={{ fontWeight: 700 }}>{a.time} • {a.customerName}</div>
+                          <div style={{ fontWeight: 700 }}>{a.date.slice(8)}.{a.date.slice(5, 7)} {a.time} • {a.customerName}</div>
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{a.serviceName} ({a.price} ₺)</div>
                         </div>
                         <div style={{ display: 'flex', gap: 6 }}>
@@ -79,7 +79,7 @@ export default function More({ moreSection, setMoreSection, customers, handleCop
                               onClick={() => {
                                 triggerHaptic('light');
                                 setAppointments((prev) => prev.map((x) => (x.id === a.id ? { ...x, reminderSent: true } : x)));
-                                showToast('1 saat öncesi WhatsApp hatırlatma gönderildi!');
+                                showToast('Hatırlatıldı olarak işaretlendi (mesaj gönderilmedi).');
                               }}
                             >
                               <Send size={12} /> Hatırlat
@@ -144,7 +144,7 @@ export default function More({ moreSection, setMoreSection, customers, handleCop
                         <button
                           className="btn-brass"
                           style={{ padding: '7px 12px', fontSize: 12 }}
-                          onClick={() => { triggerHaptic('light'); showToast(`${c.name} için hatırlatma gönderildi!`); }}
+                          onClick={() => { triggerHaptic('light'); showToast(`${c.name}: otomatik mesaj henüz yok, telefonla arayın.`); }}
                         >
                           <BellRing size={13} /> Yerini Ayıralım mı?
                         </button>

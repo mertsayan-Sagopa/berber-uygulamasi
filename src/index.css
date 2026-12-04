@@ -553,3 +553,74 @@ a:focus-visible {
 .topbar-actions .badge {
   white-space: nowrap;
 }
+
+/* Yapışkan özet barı */
+.summary-bar {
+  position: fixed;
+  bottom: 64px;
+  left: 12px;
+  right: 12px;
+  max-width: 756px;
+  margin: 0 auto;
+  z-index: 45;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: var(--radius);
+  background: var(--brass);
+  color: #0d241c;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.app-shell.has-summary {
+  padding-bottom: 144px;
+}
+
+.app-shell.has-summary .toast {
+  bottom: 124px;
+}
+
+/* Alttan açılan çekmece */
+.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 780px;
+  max-height: 85vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 18px 18px 0 0;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.sheet-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px 16px 22px;
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sheet-sub {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.btn-brass:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

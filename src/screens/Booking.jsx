@@ -1,8 +1,8 @@
-import { CalendarCheck, Sparkles, Check, Plus, Camera, Music2, MapPin } from 'lucide-react';
-import { SHOP_INFO, BARBERS, TIME_SLOT_GROUPS } from '../data/mockData';
+import { Sparkles, Check, Plus, Camera, Music2, MapPin } from 'lucide-react';
+import { SHOP_INFO, BARBERS } from '../data/mockData';
 import { triggerHaptic } from '../utils/haptics';
 
-export default function Booking({ selectedBarberId, setSelectedBarberId, serviceFilter, setServiceFilter, filteredServices, selectedServiceId, setSelectedServiceId, selectedTime, setSelectedTime, selectedStyleNote, resolvedBarber, takenSlots, handleBookAppointment }) {
+export default function Booking({ selectedBarberId, setSelectedBarberId, serviceFilter, setServiceFilter, filteredServices, selectedServiceIds, toggleService, selectedStyleNote, statuses }) {
   return (
           <div>
             {/* BERBER SEÇİMİ (SAĞA-SOLA KAYDIRILABİLİR + FARK ETMEZ) */}
@@ -48,10 +48,14 @@ export default function Booking({ selectedBarberId, setSelectedBarberId, service
                     <div
                       style={{
                         fontSize: 10.5,
-                        color: barber.status === 'available' ? 'var(--green)' : 'var(--amber)',
+                        color: statuses[barber.id].open && !statuses[barber.id].busy ? 'var(--green)' : 'var(--amber)',
                       }}
                     >
-                      {barber.status === 'available' ? 'Müsait' : `${barber.remainingMin} dk`}
+                      {!statuses[barber.id].open
+                        ? 'Mesai dışı'
+                        : statuses[barber.id].busy
+                          ? `Kesimde • Tahmini müsait: ${statuses[barber.id].freeAt}`
+                          : 'Müsait'}
                     </div>
                   </button>
                 ))}
@@ -78,15 +82,13 @@ export default function Booking({ selectedBarberId, setSelectedBarberId, service
 
               <div className="row-list">
                 {filteredServices.map((srv) => {
-                  const isSelected = selectedServiceId === srv.id;
+                  const isSelected = selectedServiceIds.includes(srv.id);
                   return (
                     <button type="button"
                       key={srv.id}
                       className={`row-item ${isSelected ? 'selected-row' : ''}`}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setSelectedServiceId(srv.id);
-                      }}
+                      aria-pressed={isSelected}
+                      onClick={() => toggleService(srv.id)}
                       style={{ cursor: 'pointer' }}
                     >
                       <div>
@@ -108,44 +110,11 @@ export default function Booking({ selectedBarberId, setSelectedBarberId, service
               </div>
             </section>
 
-            {/* SAAT SEÇİMİ (SABAH / ÖĞLE / AKŞAM - 4'LÜ GRID) */}
-            <section className="section-block">
-              <div className="section-title">3. Saat Seçimi ({resolvedBarber.name})</div>
-              {TIME_SLOT_GROUPS.map((group) => (
-                <div key={group.label}>
-                  <div className="slot-group-title">{group.label}</div>
-                  <div className="slot-grid-4">
-                    {group.slots.map((slot) => {
-                      const isTaken = takenSlots.includes(slot);
-                      return (
-                        <button
-                          key={slot}
-                          type="button"
-                          disabled={isTaken}
-                          className={`slot-btn ${selectedTime === slot ? 'selected' : ''} ${isTaken ? 'taken' : ''}`}
-                          onClick={() => {
-                            triggerHaptic('light');
-                            setSelectedTime(slot);
-                          }}
-                        >
-                          {slot}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </section>
-
             {selectedStyleNote && (
               <div style={{ fontSize: 12.5, color: 'var(--brass-light)', marginBottom: 12 }}>
                 Seçili Stil Notu: <strong>{selectedStyleNote}</strong>
               </div>
             )}
-
-            <button className="btn-brass" style={{ width: '100%' }} onClick={handleBookAppointment}>
-              <CalendarCheck size={17} /> Randevuyu Onayla ({selectedTime})
-            </button>
 
             {/* SAYFA DİBİ MİNİK SOSYAL MEDYA & KONUM İKONLARI */}
             <footer className="footer-socials">

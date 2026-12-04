@@ -28,8 +28,6 @@ export const BARBERS = [
     role: 'Baş Berber',
     chairNo: 1,
     commissionRate: 0.55,
-    status: 'busy',
-    remainingMin: 12,
     photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=faces',
   },
   {
@@ -38,8 +36,6 @@ export const BARBERS = [
     role: 'Kıdemli Stilist',
     chairNo: 2,
     commissionRate: 0.5,
-    status: 'available',
-    remainingMin: 0,
     photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop&crop=faces',
   },
   {
@@ -48,8 +44,6 @@ export const BARBERS = [
     role: 'Stilist',
     chairNo: 3,
     commissionRate: 0.45,
-    status: 'busy',
-    remainingMin: 18,
     photoUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=200&h=200&fit=crop&crop=faces',
   },
   {
@@ -58,24 +52,7 @@ export const BARBERS = [
     role: 'Sakal Uzmanı',
     chairNo: 4,
     commissionRate: 0.45,
-    status: 'available',
-    remainingMin: 0,
     photoUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&h=200&fit=crop&crop=faces',
-  },
-];
-
-export const TIME_SLOT_GROUPS = [
-  {
-    label: 'Sabah',
-    slots: ['09:30', '10:15', '11:00', '11:45'],
-  },
-  {
-    label: 'Öğle',
-    slots: ['12:30', '13:15', '14:00', '14:45', '15:30', '16:15', '17:00', '17:45'],
-  },
-  {
-    label: 'Akşam',
-    slots: ['18:30', '19:15', '20:00', '20:45'],
   },
 ];
 
