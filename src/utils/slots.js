@@ -9,8 +9,12 @@ export const toMin = (t) => {
 export const toTime = (min) =>
   `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-export const SLOTS = [];
-for (let m = OPEN_MIN; m < CLOSE_MIN; m += SLOT_MIN) SLOTS.push(toTime(m));
+const SHOP_HOURS = { open: OPEN_MIN, close: CLOSE_MIN };
+const slotGrid = ({ open, close }) => {
+  const out = [];
+  for (let m = open; m < close; m += SLOT_MIN) out.push(toTime(m));
+  return out;
+};
 
 const istanbul = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -30,13 +34,13 @@ const busyBlocks = (appointments, barberId, date) =>
     .filter((a) => a.barberId === barberId && a.date === date && a.status !== 'completed')
     .map((a) => [toMin(a.time), blockEnd(toMin(a.time), a.duration)]);
 
-export function availableStarts({ appointments, barberId, date, duration, now }) {
+export function availableStarts({ appointments, barberId, date, duration, now, hours = SHOP_HOURS }) {
   if (date < now.date || duration <= 0) return [];
   const busy = busyBlocks(appointments, barberId, date);
-  return SLOTS.filter((t) => {
+  return slotGrid(hours).filter((t) => {
     const start = toMin(t);
     if (date === now.date && start <= now.min) return false;
-    if (start + duration > CLOSE_MIN) return false;
+    if (start + duration > hours.close) return false;
     const end = blockEnd(start, duration);
     return busy.every(([s, e]) => end <= s || start >= e);
   });
@@ -53,8 +57,8 @@ export function startsForBarbers({ barberIds, ...rest }) {
   return new Map([...found].sort(([a], [b]) => a.localeCompare(b)));
 }
 
-export function barberStatus(appointments, barberId, now) {
-  if (now.min < OPEN_MIN || now.min >= CLOSE_MIN) return { open: false, busy: false };
+export function barberStatus(appointments, barberId, now, hours = SHOP_HOURS) {
+  if (now.min < hours.open || now.min >= hours.close) return { open: false, busy: false };
   let freeAt = now.min;
   for (const [s, e] of busyBlocks(appointments, barberId, now.date).sort((a, b) => a[0] - b[0])) {
     if (s <= freeAt && e > freeAt) freeAt = e;

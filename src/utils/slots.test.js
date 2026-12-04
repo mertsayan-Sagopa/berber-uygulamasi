@@ -42,3 +42,10 @@ test('barber status chains back-to-back bookings', () => {
 test('Istanbul date rolls over before UTC', () => {
   assert.deepEqual(istanbulNow(new Date('2026-12-04T22:30:00Z')), { date: '2026-12-05', min: 90 });
 });
+
+test('another shop: its own opening hours', () => {
+  const hours = { open: 600, close: 1200 };
+  const free = availableStarts({ appointments: [], barberId: 'b1', date, duration: 30, now: early, hours });
+  assert.deepEqual([free[0], free.at(-1)], ['10:00', '19:00']);
+  assert.equal(barberStatus([], 'b1', { date, min: 1210 }, hours).open, false);
+});

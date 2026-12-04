@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Berber Vakti",
+    "slug": "berber-vakti",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "berbervakti",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0d241c",
+    "ios": {
+      "bundleIdentifier": "com.berbervakti.app",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "web": { "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-image",
+      "expo-status-bar",
+      "expo-notifications",
+      ["expo-camera", { "cameraPermission": "Dükkân QR kodunu okumak için kamera kullanılır.", "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-calendar", { "calendarPermission": "Randevunuzu takviminize eklemek için kullanılır.", "remindersPermission": false }],
+      ["expo-splash-screen", { "backgroundColor": "#0d241c", "image": "./assets/splash.png", "imageWidth": 160 }]
+    ],
+    "experiments": { "reactCompiler": true }
+  }
+}
