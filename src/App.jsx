@@ -1,12 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Scissors, CalendarCheck, Sparkles, ShoppingBag, ShoppingCart, Menu, Check, MapPin } from 'lucide-react';
 import {
   SHOP_INFO,
   SERVICES,
   BARBERS,
-  INITIAL_APPOINTMENTS,
-  INITIAL_CUSTOMERS,
-  INITIAL_PRODUCT_SALES,
 } from './data/mockData';
 import Booking from './screens/Booking';
 import Styles from './screens/Styles';
@@ -16,6 +13,7 @@ import More from './screens/More';
 import { shopStatus } from './utils/shopHours';
 import { istanbulNow, startsForBarbers, barberStatus } from './utils/slots';
 import BookingSheet from './components/BookingSheet';
+import { supabase, errorText, fetchBusySlots } from './lib/supabase';
 import { triggerHaptic } from './utils/haptics';
 
 function usePersistentState(key, initialValue) {
@@ -39,20 +37,14 @@ function usePersistentState(key, initialValue) {
   return [state, setState];
 }
 
-// Demo rows are dated "today" on first load.
-const seedAppointments = INITIAL_APPOINTMENTS.map((a) => ({
-  ...a,
-  date: istanbulNow().date,
-  duration: SERVICES.find((s) => s.name === a.serviceName).duration,
-}));
-
 export default function App() {
   const [activeTab, setActiveTab] = useState('booking'); // 'booking' | 'styles' | 'products' | 'cart' | 'more'
   const [moreSection, setMoreSection] = useState('referral'); // 'referral' | 'barber' | 'nfc'
 
-  const [appointments, setAppointments] = usePersistentState('kanso_appointments_v1', seedAppointments);
-  const [customers, setCustomers] = usePersistentState('mu_customers_v2', INITIAL_CUSTOMERS);
-  const [productSales, setProductSales] = usePersistentState('mu_sales_v2', INITIAL_PRODUCT_SALES);
+  const [appointments, setAppointments] = useState([]); // yalnız dolu aralıklar
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [referralCode, setReferralCode] = usePersistentState('kanso_referral_v1', '');
+  const [busy, setBusy] = useState(false);
   const [cart, setCart] = usePersistentState('mu_cart_v2', []);
 
   // Ana ekran (Randevu) state'leri
@@ -60,6 +52,7 @@ export default function App() {
   const [serviceFilter, setServiceFilter] = useState('Tümü');
   const [selectedServiceIds, setSelectedServiceIds] = useState([]);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetError, setSheetError] = useState('');
   const [pickedDate, setPickedDate] = useState(null);
   const [contact, setContact] = usePersistentState('kanso_contact_v1', { name: '', phone: '' });
   const [now, setNow] = useState(() => istanbulNow());
@@ -69,16 +62,24 @@ export default function App() {
   const [styleFilter, setStyleFilter] = useState('Tümü');
   const [activeAngles, setActiveAngles] = useState({});
 
-  // Berber paneli state'leri
-  const [barberSubTab, setBarberSubTab] = useState('queue');
-  const [activeCustomerId, setActiveCustomerId] = useState('c1');
-  const [newNoteForm, setNewNoteForm] = useState({ sides: '', top: '', beard: '', product: '', note: '' });
-
   const [toast, setToast] = useState(null);
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
+
+  const refreshSlots = useCallback(
+    () => fetchBusySlots().then(
+      (slots) => { setAppointments(slots); setLoadFailed(false); },
+      () => setLoadFailed(true)
+    ),
+    []
+  );
+  useEffect(() => {
+    refreshSlots();
+    const id = setInterval(refreshSlots, 30_000);
+    return () => clearInterval(id);
+  }, [refreshSlots]);
 
   // Canlı doluluk özeti
   const statuses = Object.fromEntries(BARBERS.map((b) => [b.id, barberStatus(appointments, b.id, now)]));
@@ -119,30 +120,31 @@ export default function App() {
     setActiveTab(tab);
   };
 
-  const handleBookAppointment = (time) => {
-    const barber = BARBERS.find((b) => b.id === starts.get(time));
-    if (!barber) return;
+  const handleBookAppointment = async (time) => {
+    const barberId = starts.get(time);
+    if (!barberId || busy) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc('create_booking', {
+      p_barber: barberId,
+      p_day: date,
+      p_time: time,
+      p_services: selectedServiceIds,
+      p_name: contact.name,
+      p_phone: contact.phone,
+      p_style: selectedStyleNote || null,
+    });
+    await refreshSlots();
+    setBusy(false);
+    if (error) {
+      setSheetError(errorText(error));
+      return;
+    }
     triggerHaptic('success');
-    const newAppt = {
-      id: `a_${Date.now()}`,
-      customerName: contact.name.trim(),
-      phone: contact.phone.trim(),
-      barberId: barber.id,
-      serviceName: selectedServices.map((s) => s.name).join(' + '),
-      price: totalPrice,
-      duration: totalDuration,
-      date,
-      time,
-      status: 'confirmed',
-      reminderSent: false,
-      reminderSentAt: null,
-      styleNote: selectedStyleNote || 'Standart kesim',
-    };
-    setAppointments((prev) => [newAppt, ...prev]);
+    if (data) setReferralCode(data);
     setSelectedStyleNote('');
     setSelectedServiceIds([]);
     setSheetOpen(false);
-    showToast(`Randevu onaylandı: ${barber.name} • ${time}`);
+    showToast(`Randevu onaylandı: ${BARBERS.find((b) => b.id === barberId).name} • ${time}`);
   };
 
   const handleSelectStyleForBooking = (style) => {
@@ -179,22 +181,19 @@ export default function App() {
     setCart((prev) => prev.filter((item) => item.id !== productId));
   };
 
-  const handleCheckoutCart = () => {
-    if (cart.length === 0) return;
+  const handleCheckoutCart = async () => {
+    if (cart.length === 0 || busy) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc('create_order', {
+      p_barber: resolvedBarber.id,
+      p_items: cart.map((item) => ({ id: item.id, qty: item.qty })),
+      p_name: contact.name,
+    });
+    setBusy(false);
+    if (error) return showToast(errorText(error));
     triggerHaptic('success');
-    const nowTime = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    const newSales = cart.map((item) => ({
-      id: `ps_${Date.now()}_${item.id}`,
-      barberId: resolvedBarber.id,
-      productId: item.id,
-      productName: `${item.name} (x${item.qty})`,
-      price: item.price * item.qty,
-      customerName: contact.name.trim() || 'Misafir',
-      time: nowTime,
-    }));
-    setProductSales((prev) => [...newSales, ...prev]);
     setCart([]);
-    showToast(`Siparişiniz onaylandı (${cartTotal} ₺)!`);
+    showToast(`Siparişiniz onaylandı (${data} ₺)!`);
   };
 
   const handleCopy = (text, label) => {
@@ -202,43 +201,6 @@ export default function App() {
     navigator.clipboard?.writeText(text);
     showToast(`${label} kopyalandı!`);
   };
-
-  const handleAddHairNote = (e) => {
-    e.preventDefault();
-    triggerHaptic('success');
-    if (!newNoteForm.sides && !newNoteForm.top && !newNoteForm.note) return;
-    const entry = {
-      id: `n_${Date.now()}`,
-      date: 'Bugün',
-      barberName: 'Usta Kemal',
-      sides: newNoteForm.sides || '-',
-      top: newNoteForm.top || '-',
-      beard: newNoteForm.beard || '-',
-      product: newNoteForm.product || '-',
-      note: newNoteForm.note || '-',
-    };
-    setCustomers((prev) =>
-      prev.map((c) => (c.id === activeCustomerId ? { ...c, hairNotes: [entry, ...c.hairNotes] } : c))
-    );
-    setNewNoteForm({ sides: '', top: '', beard: '', product: '', note: '' });
-    showToast('Kesim hafızası kaydedildi!');
-  };
-
-  const payoutSummary = useMemo(() => {
-    return BARBERS.map((barber) => {
-      const completed = appointments.filter((a) => a.barberId === barber.id && a.status === 'completed');
-      const serviceRevenue = completed.reduce((sum, a) => sum + a.price, 0);
-      const productRevenue = productSales
-        .filter((p) => p.barberId === barber.id)
-        .reduce((sum, p) => sum + p.price, 0);
-      const totalRevenue = serviceRevenue + productRevenue;
-      const barberShare = Math.round(serviceRevenue * barber.commissionRate + productRevenue * 0.15);
-      return { ...barber, cutCount: completed.length, serviceRevenue, productRevenue, totalRevenue, barberShare };
-    });
-  }, [appointments, productSales]);
-
-  const activeCustomer = customers.find((c) => c.id === activeCustomerId) || customers[0];
-  const dueCustomers = customers.filter((c) => c.lastVisitDaysAgo >= c.visitCycleDays);
 
   const [status, setStatus] = useState(() => shopStatus(new Date()));
   useEffect(() => {
@@ -281,7 +243,9 @@ export default function App() {
       <div className="live-strip">
         <span>
           <span className="live-dot" />
-          {!status.open
+          {loadFailed
+            ? 'Randevu bilgisi alınamadı • Bağlantınızı kontrol edin'
+            : !status.open
             ? 'Şu an kapalıyız • İleri tarihli randevu alabilirsiniz'
             : freeBarbers.length > 0
               ? `Şu an ${freeBarbers.length} koltuk müsait`
@@ -324,7 +288,7 @@ export default function App() {
         {/* ================= 5. DİĞER (DAVET KODU, BERBER PANELİ, NFC) ================= */}
         {activeTab === 'more' && (
           <More
-            {...{ moreSection, setMoreSection, customers, handleCopy, barberSubTab, setBarberSubTab, dueCustomers, appointments, setAppointments, showToast, activeCustomerId, setActiveCustomerId, activeCustomer, handleAddHairNote, newNoteForm, setNewNoteForm, payoutSummary }}
+            {...{ moreSection, setMoreSection, referralCode, handleCopy, showToast }}
           />
         )}
       </main>
@@ -335,7 +299,9 @@ export default function App() {
           className="summary-bar"
           onClick={() => {
             triggerHaptic('medium');
+            setSheetError('');
             setSheetOpen(true);
+            refreshSlots();
           }}
         >
           <span>{summary} | {totalPrice} ₺</span>
@@ -350,6 +316,8 @@ export default function App() {
           onClose={() => setSheetOpen(false)}
           setDate={setPickedDate}
           onConfirm={handleBookAppointment}
+          error={sheetError}
+          busy={busy}
           {...{ date, barberName, summary, contact, setContact }}
         />
       )}

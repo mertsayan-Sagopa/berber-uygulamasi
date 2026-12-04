@@ -12,7 +12,7 @@ const upcomingDays = (today) =>
     return { iso, label: i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : dayLabel.format(d) };
   });
 
-export default function BookingSheet({ onClose, today, date, setDate, starts, barberName, summary, contact, setContact, onConfirm }) {
+export default function BookingSheet({ onClose, today, date, setDate, starts, barberName, summary, contact, setContact, onConfirm, error, busy }) {
   const ref = useRef(null);
   const [picked, setPicked] = useState(null);
   const time = starts.includes(picked) ? picked : null;
@@ -105,7 +105,9 @@ export default function BookingSheet({ onClose, today, date, setDate, starts, ba
           onChange={(e) => setContact({ ...contact, phone: e.target.value })}
         />
 
-        <button type="submit" className="btn-brass" disabled={!time}>
+        {error && <p role="alert" style={{ color: 'var(--red)', fontSize: 13 }}>{error}</p>}
+
+        <button type="submit" className="btn-brass" disabled={!time || busy}>
           <CalendarCheck size={17} /> {time ? `Randevuyu Onayla (${time})` : 'Bir saat seçin'}
         </button>
       </form>
