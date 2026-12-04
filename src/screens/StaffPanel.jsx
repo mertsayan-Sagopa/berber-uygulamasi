@@ -185,7 +185,7 @@ function Panel({ userId, showToast }) {
         <div className="row-list">
           {queue.length === 0 && <p className="sheet-sub">Bekleyen randevu yok.</p>}
           {queue.map((a) => (
-            <div key={a.id} className="row-item">
+            <div key={a.id} className="row-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
               <div>
                 <div style={{ fontWeight: 700 }}>{when.format(new Date(a.starts_at))} • {a.customer_name}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
