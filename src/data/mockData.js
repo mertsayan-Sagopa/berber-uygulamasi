@@ -1,5 +1,5 @@
 export const SHOP_INFO = {
-  name: 'Kanso',
+  name: 'Berber Vakti',
   subtitle: 'Kadıköy',
   wifiSsid: 'MakasUsta_5G',
   wifiPass: 'tras2026!',

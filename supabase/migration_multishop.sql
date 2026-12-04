@@ -17,7 +17,7 @@ create table shops (
   check (open_min >= 0 and close_min <= 1440 and open_min < close_min)
 );
 
-insert into shops (code, name, subtitle, maps_url) values ('KANSO', 'Kanso', 'Kadıköy', 'https://www.google.com/maps/search/?api=1&query=Ba%C4%9Fdat+Caddesi+142+Kad%C4%B1k%C3%B6y');
+insert into shops (code, name, subtitle, maps_url) values ('VAKTI', 'Berber Vakti', 'Kadıköy', 'https://www.google.com/maps/search/?api=1&query=Ba%C4%9Fdat+Caddesi+142+Kad%C4%B1k%C3%B6y');
 
 alter table barbers add column shop_id uuid references shops (id), add column role text, add column photo_url text;
 alter table services add column shop_id uuid references shops (id), add column category text;
@@ -153,7 +153,7 @@ begin
   then raise exception 'TOO_MANY_BOOKINGS'; end if;
 
   insert into customers (shop_id, name, phone, referral_code)
-  values (v_shop.id, v_name, v_phone, 'KANSO-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
+  values (v_shop.id, v_name, v_phone, 'VAKTI-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
   on conflict (shop_id, phone) do nothing
   returning id, referral_code into v_customer, v_code;
   if v_customer is null then
