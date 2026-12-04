@@ -2,36 +2,40 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Scissors,
   CalendarCheck,
-  Clock,
-  Users,
-  ShoppingBag,
   Sparkles,
-  Share2,
-  Copy,
+  ShoppingBag,
+  ShoppingCart,
+  Menu,
+  Plus,
+  Minus,
+  Trash2,
   Check,
+  Copy,
+  Share2,
   Wifi,
   CreditCard,
   Star,
-  MessageSquare,
+  MapPin,
+  Camera,
+  Music2,
+  QrCode,
+  Send,
   BellRing,
   NotebookPen,
   Wallet,
-  QrCode,
-  UserCheck,
-  Send,
-  Plus,
 } from 'lucide-react';
 import {
   SHOP_INFO,
   SERVICES,
   BARBERS,
-  TIME_SLOTS,
+  TIME_SLOT_GROUPS,
   INITIAL_APPOINTMENTS,
   INITIAL_CUSTOMERS,
   PRODUCTS,
   STYLE_CATALOG,
   INITIAL_PRODUCT_SALES,
 } from './data/mockData';
+import { triggerHaptic } from './utils/haptics';
 
 function usePersistentState(key, initialValue) {
   const [state, setState] = useState(() => {
@@ -47,7 +51,7 @@ function usePersistentState(key, initialValue) {
     try {
       localStorage.setItem(key, JSON.stringify(state));
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, [key, state]);
 
@@ -55,127 +59,151 @@ function usePersistentState(key, initialValue) {
 }
 
 export default function App() {
-  const [role, setRole] = useState('customer'); // 'customer' | 'barber' | 'nfc'
-  const [customerTab, setCustomerTab] = useState('booking'); // 'booking' | 'catalog' | 'products' | 'referral'
-  const [barberTab, setBarberTab] = useState('queue'); // 'queue' | 'memory' | 'reminders' | 'payout'
+  const [activeTab, setActiveTab] = useState('booking'); // 'booking' | 'styles' | 'products' | 'cart' | 'more'
+  const [moreSection, setMoreSection] = useState('referral'); // 'referral' | 'barber' | 'nfc'
 
-  const [appointments, setAppointments] = usePersistentState('mu_appointments_v1', INITIAL_APPOINTMENTS);
-  const [customers, setCustomers] = usePersistentState('mu_customers_v1', INITIAL_CUSTOMERS);
-  const [productSales, setProductSales] = usePersistentState('mu_sales_v1', INITIAL_PRODUCT_SALES);
+  const [appointments, setAppointments] = usePersistentState('mu_appointments_v2', INITIAL_APPOINTMENTS);
+  const [customers, setCustomers] = usePersistentState('mu_customers_v2', INITIAL_CUSTOMERS);
+  const [productSales, setProductSales] = usePersistentState('mu_sales_v2', INITIAL_PRODUCT_SALES);
+  const [cart, setCart] = usePersistentState('mu_cart_v2', []);
+
+  // Ana ekran (Randevu) state'leri
+  const [selectedBarberId, setSelectedBarberId] = useState('any'); // 'any' = Fark Etmez
+  const [serviceFilter, setServiceFilter] = useState('Tümü');
+  const [selectedServiceId, setSelectedServiceId] = useState('s1');
+  const [selectedTime, setSelectedTime] = useState('18:30');
+  const [selectedStyleNote, setSelectedStyleNote] = useState('');
+
+  // Katalog filtre & açı state'leri
+  const [styleFilter, setStyleFilter] = useState('Tümü');
+  const [activeAngles, setActiveAngles] = useState({});
+
+  // Berber paneli state'leri
+  const [barberSubTab, setBarberSubTab] = useState('queue');
+  const [activeCustomerId, setActiveCustomerId] = useState('c1');
+  const [newNoteForm, setNewNoteForm] = useState({ sides: '', top: '', beard: '', product: '', note: '' });
 
   const [toast, setToast] = useState(null);
   const showToast = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3200);
+    setTimeout(() => setToast(null), 3000);
   };
 
-  // Randevu formu state'leri
-  const [selectedBarberId, setSelectedBarberId] = useState('b2');
-  const [selectedServiceId, setSelectedServiceId] = useState('s2');
-  const [selectedTime, setSelectedTime] = useState('18:15');
-  const [customerName, setCustomerName] = useState('Ahmet Demir');
-  const [customerPhone, setCustomerPhone] = useState('0532 411 22 33');
-  const [selectedStyleNote, setSelectedStyleNote] = useState('');
+  // Canlı doluluk özeti
+  const availableBarbersCount = BARBERS.filter((b) => b.status === 'available').length;
+  const avgWaitMin = availableBarbersCount > 0 ? 0 : 12;
 
-  // Katalog filtresi
-  const [styleFilter, setStyleFilter] = useState('Tümü');
+  // "Fark Etmez" seçiliyse ilk müsait ustayı bul
+  const resolvedBarber = useMemo(() => {
+    if (selectedBarberId !== 'any') {
+      return BARBERS.find((b) => b.id === selectedBarberId) || BARBERS[0];
+    }
+    return BARBERS.find((b) => b.status === 'available') || BARBERS[0];
+  }, [selectedBarberId]);
 
-  // Kesim hafızası state'leri
-  const [activeCustomerId, setActiveCustomerId] = useState('c1');
-  const [newNoteForm, setNewNoteForm] = useState({
-    sides: '',
-    top: '',
-    beard: '',
-    product: '',
-    note: '',
-  });
-
-  // Aktif müşteri (davet kodu için)
-  const currentCustomer = customers[0];
-
-  // Seçili berberin dolu saatleri
   const takenSlots = useMemo(() => {
     return appointments
-      .filter((a) => a.barberId === selectedBarberId && a.status !== 'completed')
+      .filter((a) => a.barberId === resolvedBarber.id && a.status !== 'completed')
       .map((a) => a.time);
-  }, [appointments, selectedBarberId]);
+  }, [appointments, resolvedBarber.id]);
 
-  const handleBookAppointment = (e) => {
-    e.preventDefault();
-    if (!customerName.trim() || !selectedTime) return;
+  const filteredServices = useMemo(() => {
+    if (serviceFilter === 'Tümü') return SERVICES;
+    return SERVICES.filter((s) => s.category === serviceFilter);
+  }, [serviceFilter]);
+
+  const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.qty, 0), [cart]);
+  const cartTotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.qty, 0), [cart]);
+
+  const handleTabChange = (tab) => {
+    triggerHaptic('light');
+    setActiveTab(tab);
+  };
+
+  const handleBookAppointment = () => {
+    triggerHaptic('success');
     const service = SERVICES.find((s) => s.id === selectedServiceId) || SERVICES[0];
-    const barber = BARBERS.find((b) => b.id === selectedBarberId) || BARBERS[0];
-
     const newAppt = {
       id: `a_${Date.now()}`,
-      customerId: 'c1',
-      customerName: customerName.trim(),
-      phone: customerPhone.trim() || '0532 000 00 00',
-      barberId: selectedBarberId,
-      serviceId: service.id,
+      customerName: 'Ahmet Demir',
+      phone: '0532 411 22 33',
+      barberId: resolvedBarber.id,
       serviceName: service.name,
       price: service.price,
       time: selectedTime,
-      date: 'Bugün',
       status: 'confirmed',
       reminderSent: false,
       reminderSentAt: null,
       styleNote: selectedStyleNote || 'Standart kesim',
     };
-
     setAppointments((prev) => [newAppt, ...prev]);
     setSelectedStyleNote('');
-    showToast(`Randevunuz oluşturuldu: ${barber.name} • ${selectedTime} (WhatsApp hatırlatma 1 saat önce otomatik gidecek)`);
+    showToast(`Randevu onaylandı: ${resolvedBarber.name} • ${selectedTime}`);
   };
 
   const handleSelectStyleForBooking = (style) => {
-    setSelectedStyleNote(`${style.name} — ${style.description}`);
-    setCustomerTab('booking');
-    showToast(`"${style.name}" seçildi! Şimdi berber ve saat seçebilirsiniz.`);
+    triggerHaptic('medium');
+    setSelectedStyleNote(`${style.name} (${style.duration} dk)`);
+    setActiveTab('booking');
+    showToast(`"${style.name}" randevu notuna eklendi.`);
   };
 
-  const handleBuyProduct = (product) => {
-    const sale = {
-      id: `ps_${Date.now()}`,
-      barberId: selectedBarberId,
-      productId: product.id,
-      productName: product.name,
-      price: product.price,
-      customerName: customerName || 'Misafir Müşteri',
-      time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
-    };
-    setProductSales((prev) => [sale, ...prev]);
-    showToast(`${product.name} adisyonunuza eklendi (${product.price} ₺).`);
+  // Sepet fonksiyonları
+  const handleAddToCart = (product) => {
+    triggerHaptic('medium');
+    setCart((prev) => {
+      const existing = prev.find((i) => i.id === product.id);
+      if (existing) {
+        return prev.map((i) => (i.id === product.id ? { ...i, qty: i.qty + 1 } : i));
+      }
+      return [...prev, { ...product, qty: 1 }];
+    });
+    showToast(`${product.name} sepete eklendi.`);
+  };
+
+  const handleUpdateCartQty = (productId, delta) => {
+    triggerHaptic('light');
+    setCart((prev) =>
+      prev
+        .map((item) => (item.id === productId ? { ...item, qty: item.qty + delta } : item))
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const handleRemoveFromCart = (productId) => {
+    triggerHaptic('light');
+    setCart((prev) => prev.filter((item) => item.id !== productId));
+  };
+
+  const handleCheckoutCart = () => {
+    if (cart.length === 0) return;
+    triggerHaptic('success');
+    const nowTime = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const newSales = cart.map((item) => ({
+      id: `ps_${Date.now()}_${item.id}`,
+      barberId: resolvedBarber.id,
+      productId: item.id,
+      productName: `${item.name} (x${item.qty})`,
+      price: item.price * item.qty,
+      customerName: 'Ahmet Demir',
+      time: nowTime,
+    }));
+    setProductSales((prev) => [...newSales, ...prev]);
+    setCart([]);
+    showToast(`Siparişiniz onaylandı (${cartTotal} ₺)!`);
   };
 
   const handleCopy = (text, label) => {
+    triggerHaptic('light');
     navigator.clipboard?.writeText(text);
-    showToast(`${label} panoya kopyalandı!`);
-  };
-
-  const handleUpdateApptStatus = (id, nextStatus) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: nextStatus } : a))
-    );
-    showToast(
-      nextStatus === 'in_chair'
-        ? 'Müşteri koltuğa alındı.'
-        : 'Tıraş tamamlandı, gün sonu hakedişe eklendi!'
-    );
-  };
-
-  const handleSendWhatsAppReminder = (id) => {
-    const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, reminderSent: true, reminderSentAt: nowStr } : a))
-    );
-    showToast('1 saat öncesi WhatsApp hatırlatma mesajı gönderildi!');
+    showToast(`${label} kopyalandı!`);
   };
 
   const handleAddHairNote = (e) => {
     e.preventDefault();
+    triggerHaptic('success');
     if (!newNoteForm.sides && !newNoteForm.top && !newNoteForm.note) return;
-    const noteEntry = {
+    const entry = {
       id: `n_${Date.now()}`,
       date: 'Bugün',
       barberName: 'Usta Kemal',
@@ -186,37 +214,22 @@ export default function App() {
       note: newNoteForm.note || '-',
     };
     setCustomers((prev) =>
-      prev.map((c) =>
-        c.id === activeCustomerId ? { ...c, hairNotes: [noteEntry, ...c.hairNotes] } : c
-      )
+      prev.map((c) => (c.id === activeCustomerId ? { ...c, hairNotes: [entry, ...c.hairNotes] } : c))
     );
     setNewNoteForm({ sides: '', top: '', beard: '', product: '', note: '' });
-    showToast('Kesim hafızası kaydedildi! Bir sonraki gelişte otomatik görünecek.');
+    showToast('Kesim hafızası kaydedildi!');
   };
 
-  const handleSendRecallMessage = (cust) => {
-    showToast(`${cust.name} adlı müşteriye "Tıraş vaktin geldi, yerini ayıralım mı?" WhatsApp bildirimi gönderildi!`);
-  };
-
-  // Gün sonu koltuk hakediş hesabı
   const payoutSummary = useMemo(() => {
     return BARBERS.map((barber) => {
-      const completedAppts = appointments.filter(
-        (a) => a.barberId === barber.id && a.status === 'completed'
-      );
-      const serviceRevenue = completedAppts.reduce((sum, a) => sum + a.price, 0);
-      const barberProducts = productSales.filter((p) => p.barberId === barber.id);
-      const productRevenue = barberProducts.reduce((sum, p) => sum + p.price, 0);
+      const completed = appointments.filter((a) => a.barberId === barber.id && a.status === 'completed');
+      const serviceRevenue = completed.reduce((sum, a) => sum + a.price, 0);
+      const productRevenue = productSales
+        .filter((p) => p.barberId === barber.id)
+        .reduce((sum, p) => sum + p.price, 0);
       const totalRevenue = serviceRevenue + productRevenue;
       const barberShare = Math.round(serviceRevenue * barber.commissionRate + productRevenue * 0.15);
-      return {
-        ...barber,
-        cutCount: completedAppts.length,
-        serviceRevenue,
-        productRevenue,
-        totalRevenue,
-        barberShare,
-      };
+      return { ...barber, cutCount: completed.length, serviceRevenue, productRevenue, totalRevenue, barberShare };
     });
   }, [appointments, productSales]);
 
@@ -225,774 +238,624 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* ÜST BAR & ROL DEĞİŞTİRİCİ */}
+      {/* SADE ÜST BAŞLIK ÇUBUĞU */}
       <header className="topbar">
         <div className="brand">
           <div className="brand-icon">
-            <Scissors size={20} />
+            <Scissors size={18} />
           </div>
           <div>
-            <div className="serif" style={{ fontSize: 18, fontWeight: 700, letterSpacing: '0.02em' }}>
-              {SHOP_INFO.name}
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{SHOP_INFO.address}</div>
+            <div className="serif" style={{ fontSize: 17, fontWeight: 700 }}>{SHOP_INFO.name}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{SHOP_INFO.subtitle}</div>
           </div>
         </div>
-
-        <div className="role-switcher">
-          <button
-            className={`role-btn ${role === 'customer' ? 'active' : ''}`}
-            onClick={() => setRole('customer')}
-          >
-            <Users size={15} /> Müşteri Uygulaması
-          </button>
-          <button
-            className={`role-btn ${role === 'barber' ? 'active' : ''}`}
-            onClick={() => setRole('barber')}
-          >
-            <Scissors size={15} /> Berber & Dükkan Paneli
-          </button>
-          <button
-            className={`role-btn ${role === 'nfc' ? 'active' : ''}`}
-            onClick={() => setRole('nfc')}
-          >
-            <QrCode size={15} /> NFC / QR Masa Standı
-          </button>
-        </div>
+        <span className="badge badge-brass">Telefonsuz Randevu</span>
       </header>
 
+      {/* İNCE CANLI DOLULUK GÖSTERGESİ */}
+      <div className="live-strip">
+        <span>
+          <span className="live-dot" />
+          {availableBarbersCount > 0
+            ? `Şu an ${availableBarbersCount} koltuk müsait`
+            : `Tüm koltuklar dolu • Tahmini bekleme ${avgWaitMin} dk`}
+        </span>
+        <strong style={{ color: 'var(--brass-light)' }}>
+          {resolvedBarber.name} seçili
+        </strong>
+      </div>
+
       <main className="main-container">
-        {/* ================= 1. MÜŞTERİ GÖRÜNÜMÜ ================= */}
-        {role === 'customer' && (
-          <>
-            <div className="subnav">
-              <button
-                className={`subnav-btn ${customerTab === 'booking' ? 'active' : ''}`}
-                onClick={() => setCustomerTab('booking')}
-              >
-                <CalendarCheck size={16} /> Canlı Sıra & Randevu
-              </button>
-              <button
-                className={`subnav-btn ${customerTab === 'catalog' ? 'active' : ''}`}
-                onClick={() => setCustomerTab('catalog')}
-              >
-                <Sparkles size={16} /> Stil & Model Kataloğu
-              </button>
-              <button
-                className={`subnav-btn ${customerTab === 'products' ? 'active' : ''}`}
-                onClick={() => setCustomerTab('products')}
-              >
-                <ShoppingBag size={16} /> Bakım Ürünleri
-              </button>
-              <button
-                className={`subnav-btn ${customerTab === 'referral' ? 'active' : ''}`}
-                onClick={() => setCustomerTab('referral')}
-              >
-                <Share2 size={16} /> Arkadaşını Getir
-              </button>
-            </div>
-
-            {/* CANLI SIRA & TELEFONSUZ RANDEVU */}
-            {customerTab === 'booking' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-                <div>
-                  <h2 className="serif" style={{ fontSize: 24, marginBottom: 6 }}>
-                    Anlık Koltuk & Sıra Durumu
-                  </h2>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
-                    "Müsait misin?" diye aramadan koltukların durumunu canlı görün ve yerinizi ayırtın.
-                  </p>
-                </div>
-
-                <div className="grid-3">
-                  {BARBERS.map((barber) => {
-                    const isSelected = selectedBarberId === barber.id;
-                    const activeInChair = appointments.find(
-                      (a) => a.barberId === barber.id && a.status === 'in_chair'
-                    );
-                    const waitingCount = appointments.filter(
-                      (a) => a.barberId === barber.id && a.status === 'confirmed'
-                    ).length;
-
-                    return (
-                      <div
-                        key={barber.id}
-                        className="card"
-                        onClick={() => setSelectedBarberId(barber.id)}
-                        style={{
-                          cursor: 'pointer',
-                          borderColor: isSelected ? 'var(--gold)' : 'var(--border)',
-                          background: isSelected ? 'rgba(212, 163, 89, 0.06)' : 'var(--bg-card)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <div
-                              style={{
-                                width: 42,
-                                height: 42,
-                                borderRadius: 12,
-                                background: barber.avatarColor,
-                                color: '#111',
-                                fontWeight: 800,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              {barber.initials}
-                            </div>
-                            <div>
-                              <div style={{ fontWeight: 700 }}>{barber.name}</div>
-                              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                                Koltuk #{barber.chairNo} • {barber.specialty}
-                              </div>
-                            </div>
-                          </div>
-                          {activeInChair ? (
-                            <span className="badge badge-amber">
-                              <Clock size={12} /> Dolu (~{barber.remainingMin} dk)
-                            </span>
-                          ) : (
-                            <span className="badge badge-green">
-                              <Check size={12} /> Koltuk Müsait
-                            </span>
-                          )}
-                        </div>
-
-                        <div style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
-                          <span>Sırada bekleyen: <strong style={{ color: 'var(--text-primary)' }}>{waitingCount} kişi</strong></span>
-                          {isSelected && <span style={{ color: 'var(--gold)', fontWeight: 700 }}>✓ Seçili</span>}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* RANDEVU OLUŞTURMA FORMU */}
-                <form className="card" onSubmit={handleBookAppointment}>
-                  <h3 className="card-title" style={{ marginBottom: 14 }}>
-                    Telefonsuz Hızlı Randevu Oluştur
-                  </h3>
-
-                  <div className="grid-2" style={{ marginBottom: 16 }}>
-                    <div>
-                      <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
-                        Adınız Soyadınız
-                      </label>
-                      <input
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        placeholder="Örn: Ahmet Demir"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
-                        WhatsApp Telefonunuz (1 saat önce hatırlatma için)
-                      </label>
-                      <input
-                        value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
-                        placeholder="05XX XXX XX XX"
-                        required
-                      />
-                    </div>
+        {/* ================= 1. ANA EKRAN (RANDEVU) ================= */}
+        {activeTab === 'booking' && (
+          <div>
+            {/* BERBER SEÇİMİ (SAĞA-SOLA KAYDIRILABİLİR + FARK ETMEZ) */}
+            <section className="section-block">
+              <div className="section-title">1. Berber Seçimi</div>
+              <div className="barber-strip">
+                <div
+                  className={`barber-mini-card ${selectedBarberId === 'any' ? 'selected' : ''}`}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setSelectedBarberId('any');
+                  }}
+                >
+                  <div
+                    className="barber-avatar"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'var(--brass-dim)',
+                      color: 'var(--brass-light)',
+                      fontWeight: 800,
+                      fontSize: 16,
+                    }}
+                  >
+                    <Sparkles size={20} />
                   </div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700 }}>Fark Etmez</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--green)' }}>İlk Müsait</div>
+                </div>
 
-                  <div style={{ marginBottom: 16 }}>
-                    <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
-                      Hizmet Seçimi
-                    </label>
-                    <select
-                      value={selectedServiceId}
-                      onChange={(e) => setSelectedServiceId(e.target.value)}
+                {BARBERS.map((barber) => (
+                  <div
+                    key={barber.id}
+                    className={`barber-mini-card ${selectedBarberId === barber.id ? 'selected' : ''}`}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSelectedBarberId(barber.id);
+                    }}
+                  >
+                    <img src={barber.photoUrl} alt={barber.name} className="barber-avatar" />
+                    <div style={{ fontSize: 12.5, fontWeight: 700 }}>{barber.name}</div>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        color: barber.status === 'available' ? 'var(--green)' : 'var(--amber)',
+                      }}
                     >
-                      {SERVICES.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} — {s.duration} dk ({s.price} ₺)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ marginBottom: 16 }}>
-                    <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 8 }}>
-                      Boş Saatler ({BARBERS.find((b) => b.id === selectedBarberId)?.name})
-                    </label>
-                    <div className="slot-grid">
-                      {TIME_SLOTS.map((slot) => {
-                        const isTaken = takenSlots.includes(slot);
-                        return (
-                          <button
-                            type="button"
-                            key={slot}
-                            disabled={isTaken}
-                            className={`slot-btn ${selectedTime === slot ? 'selected' : ''} ${isTaken ? 'taken' : ''}`}
-                            onClick={() => setSelectedTime(slot)}
-                          >
-                            {slot}
-                          </button>
-                        );
-                      })}
+                      {barber.status === 'available' ? 'Müsait' : `${barber.remainingMin} dk`}
                     </div>
                   </div>
-
-                  <div style={{ marginBottom: 18 }}>
-                    <label style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
-                      Stil / Kesim Notu (İsteğe bağlı — Katalogdan seçtiğiniz stil buraya gelir)
-                    </label>
-                    <input
-                      value={selectedStyleNote}
-                      onChange={(e) => setSelectedStyleNote(e.target.value)}
-                      placeholder="Örn: Geçen seferki gibi olsun, yanlar 1 numara..."
-                    />
-                  </div>
-
-                  <button type="submit" className="btn-primary">
-                    <CalendarCheck size={17} /> Randevuyu Onayla
-                  </button>
-                </form>
+                ))}
               </div>
-            )}
+            </section>
 
-            {/* STİL VE MODEL KATALOĞU */}
-            {customerTab === 'catalog' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                  <div>
-                    <h2 className="serif" style={{ fontSize: 24 }}>Stil & Model Kataloğu</h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
-                      Koltuğa oturmadan önce istediğiniz modeli seçin, berberinizle aynı dili konuşun.
-                    </p>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {['Tümü', 'Modern Saç', 'Klasik Saç', 'Sakal'].map((cat) => (
-                      <button
-                        key={cat}
-                        className={`subnav-btn ${styleFilter === cat ? 'active' : ''}`}
-                        onClick={() => setStyleFilter(cat)}
-                      >
-                        {cat}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            {/* HİZMET LİSTESİ & FİLTRELEME */}
+            <section className="section-block">
+              <div className="section-title">2. Hizmet Seçimi</div>
+              <div className="filter-pills">
+                {['Tümü', 'Saç', 'Sakal', 'Bakım'].map((cat) => (
+                  <button
+                    key={cat}
+                    className={`filter-pill ${serviceFilter === cat ? 'active' : ''}`}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setServiceFilter(cat);
+                    }}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
 
-                <div className="grid-3">
-                  {STYLE_CATALOG.filter((s) => styleFilter === 'Tümü' || s.category === styleFilter).map((style) => (
-                    <div key={style.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+              <div className="row-list">
+                {filteredServices.map((srv) => {
+                  const isSelected = selectedServiceId === srv.id;
+                  return (
+                    <div
+                      key={srv.id}
+                      className={`row-item ${isSelected ? 'selected-row' : ''}`}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setSelectedServiceId(srv.id);
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    >
                       <div>
-                        <div
-                          style={{
-                            height: 110,
-                            borderRadius: 10,
-                            background: style.gradient,
-                            marginBottom: 14,
-                            padding: 12,
-                            display: 'flex',
-                            alignItems: 'flex-end',
-                            justifyContent: 'space-between',
+                        <div style={{ fontSize: 14, fontWeight: 600 }}>{srv.name}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{srv.duration} dk</div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span style={{ fontWeight: 700, color: 'var(--brass-light)' }}>{srv.price} ₺</span>
+                        <button
+                          type="button"
+                          className={`icon-plus-btn ${isSelected ? 'active' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            triggerHaptic('medium');
+                            setSelectedServiceId(srv.id);
                           }}
                         >
-                          <span className="badge" style={{ background: 'rgba(0,0,0,0.65)', color: '#fff' }}>
-                            {style.category}
-                          </span>
-                          <span className="badge" style={{ background: 'rgba(0,0,0,0.65)', color: 'var(--gold-light)' }}>
-                            {style.duration} dk
-                          </span>
-                        </div>
-                        <h3 className="card-title">{style.name}</h3>
-                        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 10 }}>
-                          {style.description}
-                        </p>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          <div>• Yüz Tipi: {style.faceShape}</div>
-                          <div>• Bakım Sıklığı: {style.maintenance}</div>
-                          <div style={{ color: 'var(--gold-light)', marginTop: 4 }}>💡 {style.barberTip}</div>
-                        </div>
+                          {isSelected ? <Check size={15} /> : <Plus size={15} />}
+                        </button>
                       </div>
-                      <button
-                        className="btn-primary"
-                        style={{ width: '100%' }}
-                        onClick={() => handleSelectStyleForBooking(style)}
-                      >
-                        Bu Stili Seç & Randevu Al
-                      </button>
                     </div>
-                  ))}
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* SAAT SEÇİMİ (SABAH / ÖĞLE / AKŞAM - 4'LÜ GRID) */}
+            <section className="section-block">
+              <div className="section-title">3. Saat Seçimi ({resolvedBarber.name})</div>
+              {TIME_SLOT_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <div className="slot-group-title">{group.label}</div>
+                  <div className="slot-grid-4">
+                    {group.slots.map((slot) => {
+                      const isTaken = takenSlots.includes(slot);
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          disabled={isTaken}
+                          className={`slot-btn ${selectedTime === slot ? 'selected' : ''} ${isTaken ? 'taken' : ''}`}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setSelectedTime(slot);
+                          }}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+              ))}
+            </section>
+
+            {selectedStyleNote && (
+              <div style={{ fontSize: 12.5, color: 'var(--brass-light)', marginBottom: 12 }}>
+                Seçili Stil Notu: <strong>{selectedStyleNote}</strong>
               </div>
             )}
 
-            {/* BAKIM ÜRÜNÜ SATIMI */}
-            {customerTab === 'products' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <div>
-                  <h2 className="serif" style={{ fontSize: 24 }}>Bakım Ürünleri</h2>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
-                    Tıraş sırasında beğendiğiniz wax, sakal yağı veya maskeyi tek dokunuşla adisyonunuza ekleyin.
-                  </p>
-                </div>
+            <button className="btn-brass" style={{ width: '100%' }} onClick={handleBookAppointment}>
+              <CalendarCheck size={17} /> Randevuyu Onayla ({selectedTime})
+            </button>
 
-                <div className="grid-3">
-                  {PRODUCTS.map((product) => (
-                    <div key={product.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+            {/* SAYFA DİBİ MİNİK SOSYAL MEDYA & KONUM İKONLARI */}
+            <footer className="footer-socials">
+              <a
+                href={SHOP_INFO.instagramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="social-mini-link"
+                aria-label="Instagram"
+                onClick={() => triggerHaptic('light')}
+              >
+                <Camera size={15} />
+              </a>
+              <a
+                href={SHOP_INFO.tiktokUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="social-mini-link"
+                aria-label="TikTok"
+                onClick={() => triggerHaptic('light')}
+              >
+                <Music2 size={15} />
+              </a>
+              <a
+                href={SHOP_INFO.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="social-mini-link"
+                aria-label="Konum"
+                onClick={() => triggerHaptic('light')}
+              >
+                <MapPin size={15} />
+              </a>
+            </footer>
+          </div>
+        )}
+
+        {/* ================= 2. STİL & MODEL KATALOĞU (ÇOKLU AÇI FOTOĞRAFLI) ================= */}
+        {activeTab === 'styles' && (
+          <div>
+            <h2 className="serif" style={{ fontSize: 22, marginBottom: 4 }}>Stil & Model Kataloğu</h2>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
+              Ön, yan ve arka açıları inceleyip istediğiniz modeli randevunuza ekleyin.
+            </p>
+
+            <div className="filter-pills">
+              {['Tümü', 'Modern Saç', 'Klasik Saç', 'Sakal'].map((cat) => (
+                <button
+                  key={cat}
+                  className={`filter-pill ${styleFilter === cat ? 'active' : ''}`}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setStyleFilter(cat);
+                  }}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="catalog-grid">
+              {STYLE_CATALOG.filter((s) => styleFilter === 'Tümü' || s.category === styleFilter).map((style) => {
+                const angleIdx = activeAngles[style.id] || 0;
+                const currentImg = style.images[angleIdx] || style.images[0];
+                return (
+                  <div key={style.id} className="catalog-item">
+                    <div className="catalog-img-wrap">
+                      <img src={currentImg.url} alt={style.name} className="catalog-img" />
+                      {style.images.length > 1 && (
+                        <div className="angle-dots">
+                          {style.images.map((img, idx) => (
+                            <button
+                              key={img.label}
+                              className={`angle-btn ${angleIdx === idx ? 'active' : ''}`}
+                              onClick={() => {
+                                triggerHaptic('light');
+                                setActiveAngles((prev) => ({ ...prev, [style.id]: idx }));
+                              }}
+                            >
+                              {img.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1, justifyContent: 'space-between' }}>
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                          <span className="badge badge-gold">{product.tag}</span>
-                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Stok: {product.stock}</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <strong style={{ fontSize: 15 }}>{style.name}</strong>
+                          <span style={{ fontSize: 11.5, color: 'var(--brass-light)' }}>{style.duration} dk</span>
                         </div>
-                        <h3 className="card-title">{product.name}</h3>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                          {product.category}
-                        </div>
-                        <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{product.desc}</p>
+                        <p style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{style.description}</p>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                        <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--gold-light)' }}>
-                          {product.price} ₺
-                        </span>
-                        <button className="btn-primary" onClick={() => handleBuyProduct(product)}>
-                          <Plus size={15} /> Sepete / Adisyona Ekle
+                      <button
+                        className="btn-brass"
+                        style={{ width: '100%', padding: '9px 12px', fontSize: 13 }}
+                        onClick={() => handleSelectStyleForBooking(style)}
+                      >
+                        Bu Stili Seç
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ================= 3. BAKIM ÜRÜNLERİ KATALOĞU ================= */}
+        {activeTab === 'products' && (
+          <div>
+            <h2 className="serif" style={{ fontSize: 22, marginBottom: 4 }}>Bakım Ürünleri</h2>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14 }}>
+              Beğendiğiniz ürünleri sepete ekleyip tıraş adisyonunuza dahil edebilirsiniz.
+            </p>
+
+            <div className="catalog-grid">
+              {PRODUCTS.map((product) => (
+                <div key={product.id} className="catalog-item">
+                  <div className="catalog-img-wrap" style={{ height: 150 }}>
+                    <img src={product.imageUrl} alt={product.name} className="catalog-img" />
+                  </div>
+                  <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1, justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ fontSize: 11, color: 'var(--brass-light)' }}>{product.category}</div>
+                      <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 4 }}>{product.name}</div>
+                      <p style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{product.desc}</p>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}>
+                      <strong style={{ fontSize: 16, color: 'var(--brass-light)' }}>{product.price} ₺</strong>
+                      <button
+                        className="btn-brass"
+                        style={{ padding: '7px 12px', fontSize: 12.5 }}
+                        onClick={() => handleAddToCart(product)}
+                      >
+                        <Plus size={14} /> Sepete Ekle
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ================= 4. SEPET YÖNETİMİ ================= */}
+        {activeTab === 'cart' && (
+          <div>
+            <h2 className="serif" style={{ fontSize: 22, marginBottom: 4 }}>Sepetim</h2>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
+              Ürün adedini güncelleyebilir veya istemediğiniz ürünleri çıkarabilirsiniz.
+            </p>
+
+            {cart.length === 0 ? (
+              <div style={{ padding: '36px 12px', textAlign: 'center', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                <ShoppingCart size={34} color="var(--text-muted)" style={{ marginBottom: 8 }} />
+                <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 14 }}>
+                  Sepetiniz şu an boş.
+                </div>
+                <button className="btn-outline" onClick={() => handleTabChange('products')}>
+                  Bakım Ürünlerine Göz At
+                </button>
+              </div>
+            ) : (
+              <div>
+                <div className="row-list" style={{ borderTop: '1px solid var(--border)' }}>
+                  {cart.map((item) => (
+                    <div key={item.id} className="row-item">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          style={{ width: 46, height: 46, borderRadius: 8, objectFit: 'cover' }}
+                        />
+                        <div>
+                          <div style={{ fontSize: 14, fontWeight: 600 }}>{item.name}</div>
+                          <div style={{ fontSize: 12.5, color: 'var(--brass-light)' }}>{item.price * item.qty} ₺</div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <button className="btn-outline" style={{ padding: '5px 8px' }} onClick={() => handleUpdateCartQty(item.id, -1)}>
+                          <Minus size={13} />
+                        </button>
+                        <span style={{ minWidth: 20, textAlign: 'center', fontWeight: 700 }}>{item.qty}</span>
+                        <button className="btn-outline" style={{ padding: '5px 8px' }} onClick={() => handleUpdateCartQty(item.id, 1)}>
+                          <Plus size={13} />
+                        </button>
+                        <button
+                          className="btn-outline"
+                          style={{ padding: '5px 8px', borderColor: 'rgba(248,113,113,0.4)', color: 'var(--red)' }}
+                          onClick={() => handleRemoveFromCart(item.id)}
+                        >
+                          <Trash2 size={13} />
                         </button>
                       </div>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
 
-            {/* ARKADAŞINI GETİR DİJİTAL DAVET KODU */}
-            {customerTab === 'referral' && (
-              <div className="grid-2">
-                <div className="card">
-                  <span className="badge badge-gold" style={{ marginBottom: 12 }}>
-                    <Share2 size={13} /> Organik Davet Programı
-                  </span>
-                  <h2 className="serif" style={{ fontSize: 24, marginBottom: 8 }}>
-                    Arkadaşını Getir, İkiniz de Kazanın
-                  </h2>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 20 }}>
-                    Kişisel davet kodunu arkadaşınla paylaş. İlk randevusunda <strong>%20 indirim</strong> kazansın, sana da bir sonraki tıraşında <strong>50 ₺ indirim</strong> tanımlansın.
-                  </p>
-
-                  <div
-                    style={{
-                      background: 'var(--bg-primary)',
-                      border: '1px dashed var(--gold)',
-                      borderRadius: 12,
-                      padding: 16,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: 16,
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>SENİN DAVET KODUN</div>
-                      <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--gold-light)', letterSpacing: '0.06em' }}>
-                        {currentCustomer.referralCode}
-                      </div>
-                    </div>
-                    <button
-                      className="btn-secondary"
-                      onClick={() => handleCopy(currentCustomer.referralCode, 'Davet kodu')}
-                    >
-                      <Copy size={15} /> Kopyala
-                    </button>
-                  </div>
-
-                  <button
-                    className="btn-primary"
-                    style={{ width: '100%' }}
-                    onClick={() =>
-                      showToast('WhatsApp paylaşım bağlantısı hazırlandı!')
-                    }
-                  >
-                    <Send size={15} /> WhatsApp ile Arkadaşına Gönder
-                  </button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 0', borderTop: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 15, color: 'var(--text-secondary)' }}>Toplam Tutar</span>
+                  <strong style={{ fontSize: 20, color: 'var(--brass-light)' }}>{cartTotal} ₺</strong>
                 </div>
 
-                <div className="card">
-                  <h3 className="card-title" style={{ marginBottom: 14 }}>Davet İstatistiklerin</h3>
-                  <div className="grid-2">
-                    <div style={{ background: 'var(--bg-primary)', padding: 16, borderRadius: 12 }}>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Davet Edilen Arkadaş</div>
-                      <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--gold-light)' }}>
-                        {currentCustomer.invitedCount} Kişi
-                      </div>
-                    </div>
-                    <div style={{ background: 'var(--bg-primary)', padding: 16, borderRadius: 12 }}>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Kazanılan İndirim</div>
-                      <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--green)' }}>
-                        {currentCustomer.earnedDiscount} ₺
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-
-        {/* ================= 2. BERBER & DÜKKAN PANELİ ================= */}
-        {role === 'barber' && (
-          <>
-            <div className="subnav">
-              <button
-                className={`subnav-btn ${barberTab === 'queue' ? 'active' : ''}`}
-                onClick={() => setBarberTab('queue')}
-              >
-                <Clock size={16} /> Canlı Sıra & WhatsApp Hatırlatma
-              </button>
-              <button
-                className={`subnav-btn ${barberTab === 'memory' ? 'active' : ''}`}
-                onClick={() => setBarberTab('memory')}
-              >
-                <NotebookPen size={16} /> Müşteri Kesim Hafızası
-              </button>
-              <button
-                className={`subnav-btn ${barberTab === 'reminders' ? 'active' : ''}`}
-                onClick={() => setBarberTab('reminders')}
-              >
-                <BellRing size={16} /> Tıraş Vaktin Geldi ({dueCustomers.length})
-              </button>
-              <button
-                className={`subnav-btn ${barberTab === 'payout' ? 'active' : ''}`}
-                onClick={() => setBarberTab('payout')}
-              >
-                <Wallet size={16} /> Gün Sonu Koltuk Hakedişi
-              </button>
-            </div>
-
-            {/* CANLI SIRA & 1 SAAT ÖNCE OTOMATİK WHATSAPP HATIRLATMA */}
-            {barberTab === 'queue' && (
-              <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
-                  <div>
-                    <h2 className="serif" style={{ fontSize: 22 }}>Bugünkü Randevular & Otomatik Hatırlatma</h2>
-                    <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                      Randevudan 1 saat önce müşteriye otomatik WhatsApp mesajı gönderilir.
-                    </p>
-                  </div>
-                  <span className="badge badge-green">
-                    <MessageSquare size={13} /> WhatsApp Otomasyonu Aktif
-                  </span>
-                </div>
-
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Saat</th>
-                        <th>Müşteri</th>
-                        <th>Berber</th>
-                        <th>Hizmet & Stil Notu</th>
-                        <th>1 Saat Önce WhatsApp</th>
-                        <th>Durum / İşlem</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {appointments.map((appt) => {
-                        const barber = BARBERS.find((b) => b.id === appt.barberId);
-                        return (
-                          <tr key={appt.id}>
-                            <td style={{ fontWeight: 700 }}>{appt.time}</td>
-                            <td>
-                              <div style={{ fontWeight: 600 }}>{appt.customerName}</div>
-                              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{appt.phone}</div>
-                            </td>
-                            <td>{barber?.name}</td>
-                            <td>
-                              <div>{appt.serviceName} ({appt.price} ₺)</div>
-                              <div style={{ fontSize: 12, color: 'var(--gold-light)' }}>{appt.styleNote}</div>
-                            </td>
-                            <td>
-                              {appt.reminderSent ? (
-                                <span className="badge badge-green">
-                                  <Check size={12} /> Gönderildi ({appt.reminderSentAt})
-                                </span>
-                              ) : (
-                                <button
-                                  className="btn-secondary"
-                                  style={{ padding: '5px 10px', fontSize: 12 }}
-                                  onClick={() => handleSendWhatsAppReminder(appt.id)}
-                                >
-                                  <Send size={12} /> Şimdi Gönder
-                                </button>
-                              )}
-                            </td>
-                            <td>
-                              {appt.status === 'confirmed' && (
-                                <button
-                                  className="btn-primary"
-                                  style={{ padding: '6px 12px', fontSize: 12 }}
-                                  onClick={() => handleUpdateApptStatus(appt.id, 'in_chair')}
-                                >
-                                  Koltuğa Al
-                                </button>
-                              )}
-                              {appt.status === 'in_chair' && (
-                                <button
-                                  className="btn-secondary"
-                                  style={{ padding: '6px 12px', fontSize: 12, borderColor: 'var(--green)', color: 'var(--green)' }}
-                                  onClick={() => handleUpdateApptStatus(appt.id, 'completed')}
-                                >
-                                  Tıraşı Tamamla
-                                </button>
-                              )}
-                              {appt.status === 'completed' && (
-                                <span className="badge badge-blue">Tamamlandı</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* MÜŞTERİ KESİM HAFIZASI */}
-            {barberTab === 'memory' && (
-              <div className="grid-2">
-                <div className="card">
-                  <h3 className="card-title" style={{ marginBottom: 12 }}>Müşteri Seç & Geçmişi Gör</h3>
-                  <select
-                    value={activeCustomerId}
-                    onChange={(e) => setActiveCustomerId(e.target.value)}
-                    style={{ marginBottom: 16 }}
-                  >
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.phone})
-                      </option>
-                    ))}
-                  </select>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {activeCustomer.hairNotes.map((hn) => (
-                      <div
-                        key={hn.id}
-                        style={{
-                          background: 'var(--bg-primary)',
-                          border: '1px solid var(--border)',
-                          borderRadius: 12,
-                          padding: 14,
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                          <span className="badge badge-gold">{hn.date}</span>
-                          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{hn.barberName}</span>
-                        </div>
-                        <div style={{ fontSize: 13, display: 'grid', gap: 4 }}>
-                          <div><strong>Yanlar:</strong> {hn.sides}</div>
-                          <div><strong>Üstler:</strong> {hn.top}</div>
-                          <div><strong>Sakal:</strong> {hn.beard}</div>
-                          <div><strong>Ürün:</strong> {hn.product}</div>
-                          <div style={{ color: 'var(--gold-light)', marginTop: 4 }}>📝 {hn.note}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <form className="card" onSubmit={handleAddHairNote}>
-                  <h3 className="card-title" style={{ marginBottom: 6 }}>Yeni Tıraş Notu Ekle</h3>
-                  <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14 }}>
-                    Müşteri "geçen seferki gibi olsun" dediğinde aynı standardı yakalamak için detayları kaydedin.
-                  </p>
-                  <div style={{ display: 'grid', gap: 12 }}>
-                    <input
-                      placeholder="Yanlar (Örn: 0.5 - 2 numara Mid Skin Fade)"
-                      value={newNoteForm.sides}
-                      onChange={(e) => setNewNoteForm({ ...newNoteForm, sides: e.target.value })}
-                    />
-                    <input
-                      placeholder="Üstler (Örn: Makasla 2 parmak, dokulu)"
-                      value={newNoteForm.top}
-                      onChange={(e) => setNewNoteForm({ ...newNoteForm, top: e.target.value })}
-                    />
-                    <input
-                      placeholder="Sakal (Örn: Yanak doğal, 3mm)"
-                      value={newNoteForm.beard}
-                      onChange={(e) => setNewNoteForm({ ...newNoteForm, beard: e.target.value })}
-                    />
-                    <input
-                      placeholder="Kullanılan Ürün (Örn: Mat Kil Wax)"
-                      value={newNoteForm.product}
-                      onChange={(e) => setNewNoteForm({ ...newNoteForm, product: e.target.value })}
-                    />
-                    <textarea
-                      rows={3}
-                      placeholder="Özel berber notu (Örn: Ense kare, sağ kulak üstü dönme var)"
-                      value={newNoteForm.note}
-                      onChange={(e) => setNewNoteForm({ ...newNoteForm, note: e.target.value })}
-                    />
-                    <button type="submit" className="btn-primary">
-                      <UserCheck size={16} /> Kesim Hafızasına Kaydet
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {/* TIRAŞ VAKTİN GELDİ */}
-            {barberTab === 'reminders' && (
-              <div className="card">
-                <h2 className="serif" style={{ fontSize: 22, marginBottom: 6 }}>
-                  Tıraş Vaktin Geldi — Sadakat Bildirimleri
-                </h2>
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-                  Son ziyaretinden 21+ gün geçmiş müşterilere otomatik "Yerini ayıralım mı?" bildirimi gönderin.
-                </p>
-
-                <div className="grid-3">
-                  {dueCustomers.map((cust) => (
-                    <div key={cust.id} className="card" style={{ background: 'var(--bg-primary)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                        <strong>{cust.name}</strong>
-                        <span className="badge badge-amber">{cust.lastVisitDaysAgo} gün oldu</span>
-                      </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12 }}>
-                        Tel: {cust.phone} • Ortalama döngü: {cust.visitCycleDays} gün
-                      </div>
-                      <button
-                        className="btn-primary"
-                        style={{ width: '100%' }}
-                        onClick={() => handleSendRecallMessage(cust)}
-                      >
-                        <Send size={14} /> "Yerini Ayıralım mı?" Gönder
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* GÜN SONU KOLTUK HAKEDİŞ HESABI */}
-            {barberTab === 'payout' && (
-              <div className="card">
-                <h2 className="serif" style={{ fontSize: 22, marginBottom: 6 }}>
-                  Gün Sonu Koltuk Hakediş Hesabı
-                </h2>
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-                  Tamamlanan tıraşlar ve ürün satışları üzerinden her berberin günlük cirosu ve hakedişi otomatik hesaplanır.
-                </p>
-
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Koltuk / Berber</th>
-                        <th>Tıraş Sayısı</th>
-                        <th>Hizmet Cirosu</th>
-                        <th>Ürün Satışı</th>
-                        <th>Toplam Ciro</th>
-                        <th>Komisyon</th>
-                        <th>Net Hakediş</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {payoutSummary.map((row) => (
-                        <tr key={row.id}>
-                          <td>
-                            <strong>#{row.chairNo} {row.name}</strong>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{row.role}</div>
-                          </td>
-                          <td>{row.cutCount} tıraş</td>
-                          <td>{row.serviceRevenue} ₺</td>
-                          <td>{row.productRevenue} ₺</td>
-                          <td style={{ fontWeight: 700 }}>{row.totalRevenue} ₺</td>
-                          <td>%{Math.round(row.commissionRate * 100)}</td>
-                          <td style={{ fontWeight: 800, color: 'var(--gold-light)', fontSize: 16 }}>
-                            {row.barberShare} ₺
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-
-        {/* ================= 3. NFC / QR MASA STANDI ================= */}
-        {role === 'nfc' && (
-          <div style={{ maxWidth: 440, margin: '12px auto' }}>
-            <div className="card" style={{ textAlign: 'center', padding: 28 }}>
-              <span className="badge badge-gold" style={{ marginBottom: 12 }}>
-                <QrCode size={13} /> Masa NFC / QR Standı Önizlemesi
-              </span>
-              <h2 className="serif" style={{ fontSize: 26, marginBottom: 4 }}>{SHOP_INFO.name}</h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 22 }}>
-                Hoş geldiniz! Tek dokunuşla aşağıdaki işlemleri yapabilirsiniz.
-              </p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
-                {/* WI-FI */}
-                <div style={{ background: 'var(--bg-primary)', padding: 16, borderRadius: 12, border: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-                      <Wifi size={18} color="var(--blue)" /> Dükkan Wi-Fi Ağı
-                    </span>
-                    <button
-                      className="btn-secondary"
-                      style={{ padding: '5px 10px', fontSize: 12 }}
-                      onClick={() => handleCopy(SHOP_INFO.wifiPass, 'Wi-Fi şifresi')}
-                    >
-                      <Copy size={13} /> Şifreyi Kopyala
-                    </button>
-                  </div>
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                    Ağ: <strong>{SHOP_INFO.wifiSsid}</strong> • Şifre: <strong>{SHOP_INFO.wifiPass}</strong>
-                  </div>
-                </div>
-
-                {/* IBAN */}
-                <div style={{ background: 'var(--bg-primary)', padding: 16, borderRadius: 12, border: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-                      <CreditCard size={18} color="var(--gold)" /> Hızlı Havale / IBAN
-                    </span>
-                    <button
-                      className="btn-secondary"
-                      style={{ padding: '5px 10px', fontSize: 12 }}
-                      onClick={() => handleCopy(SHOP_INFO.iban, 'IBAN numarası')}
-                    >
-                      <Copy size={13} /> IBAN Kopyala
-                    </button>
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-                    {SHOP_INFO.iban}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                    Alıcı: {SHOP_INFO.ibanOwner}
-                  </div>
-                </div>
-
-                {/* GOOGLE YORUMU */}
-                <button
-                  className="btn-primary"
-                  style={{ width: '100%', padding: 14 }}
-                  onClick={() =>
-                    showToast('Google Yorum sayfasına yönlendiriliyor... (4.9 ★ / 318 yorum)')
-                  }
-                >
-                  <Star size={18} /> Saniyeler İçinde Google Yorumu Bırak
+                <button className="btn-brass" style={{ width: '100%' }} onClick={handleCheckoutCart}>
+                  <Check size={17} /> Siparişi / Adisyonu Onayla
                 </button>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* ================= 5. DİĞER (DAVET KODU, BERBER PANELİ, NFC) ================= */}
+        {activeTab === 'more' && (
+          <div>
+            <div className="filter-pills" style={{ marginBottom: 16 }}>
+              <button
+                className={`filter-pill ${moreSection === 'referral' ? 'active' : ''}`}
+                onClick={() => { triggerHaptic('light'); setMoreSection('referral'); }}
+              >
+                <Share2 size={12} /> Arkadaşını Getir
+              </button>
+              <button
+                className={`filter-pill ${moreSection === 'barber' ? 'active' : ''}`}
+                onClick={() => { triggerHaptic('light'); setMoreSection('barber'); }}
+              >
+                <Scissors size={12} /> Berber Paneli
+              </button>
+              <button
+                className={`filter-pill ${moreSection === 'nfc' ? 'active' : ''}`}
+                onClick={() => { triggerHaptic('light'); setMoreSection('nfc'); }}
+              >
+                <QrCode size={12} /> NFC / QR Standı
+              </button>
             </div>
+
+            {moreSection === 'referral' && (
+              <div className="section-block" style={{ borderBottom: 'none' }}>
+                <h2 className="serif" style={{ fontSize: 22, marginBottom: 6 }}>Arkadaşını Getir</h2>
+                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
+                  Kodunu paylaş; arkadaşın ilk tıraşında %20, sen sonraki tıraşında 50 ₺ indirim kazan.
+                </p>
+                <div className="row-item" style={{ borderTop: '1px solid var(--border)' }}>
+                  <div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>DAVET KODUN</div>
+                    <strong style={{ fontSize: 18, color: 'var(--brass-light)' }}>{customers[0].referralCode}</strong>
+                  </div>
+                  <button className="btn-outline" onClick={() => handleCopy(customers[0].referralCode, 'Davet kodu')}>
+                    <Copy size={14} /> Kopyala
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {moreSection === 'barber' && (
+              <div>
+                <div className="filter-pills">
+                  {[
+                    { id: 'queue', label: 'Sıra & WhatsApp' },
+                    { id: 'memory', label: 'Kesim Hafızası' },
+                    { id: 'reminders', label: `Tıraş Vakti (${dueCustomers.length})` },
+                    { id: 'payout', label: 'Gün Sonu Hakediş' },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      className={`filter-pill ${barberSubTab === t.id ? 'active' : ''}`}
+                      onClick={() => { triggerHaptic('light'); setBarberSubTab(t.id); }}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {barberSubTab === 'queue' && (
+                  <div className="row-list">
+                    {appointments.map((a) => (
+                      <div key={a.id} className="row-item">
+                        <div>
+                          <div style={{ fontWeight: 700 }}>{a.time} • {a.customerName}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{a.serviceName} ({a.price} ₺)</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {!a.reminderSent && (
+                            <button
+                              className="btn-outline"
+                              style={{ padding: '5px 9px', fontSize: 11.5 }}
+                              onClick={() => {
+                                triggerHaptic('light');
+                                setAppointments((prev) => prev.map((x) => (x.id === a.id ? { ...x, reminderSent: true } : x)));
+                                showToast('1 saat öncesi WhatsApp hatırlatma gönderildi!');
+                              }}
+                            >
+                              <Send size={12} /> Hatırlat
+                            </button>
+                          )}
+                          {a.status !== 'completed' ? (
+                            <button
+                              className="btn-brass"
+                              style={{ padding: '5px 10px', fontSize: 11.5 }}
+                              onClick={() => {
+                                triggerHaptic('success');
+                                setAppointments((prev) => prev.map((x) => (x.id === a.id ? { ...x, status: 'completed' } : x)));
+                                showToast('Tıraş tamamlandı!');
+                              }}
+                            >
+                              Tamamla
+                            </button>
+                          ) : (
+                            <span className="badge badge-green">Bitti</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {barberSubTab === 'memory' && (
+                  <div>
+                    <select value={activeCustomerId} onChange={(e) => setActiveCustomerId(e.target.value)} style={{ marginBottom: 12 }}>
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                    <div className="row-list" style={{ marginBottom: 14 }}>
+                      {activeCustomer.hairNotes.map((hn) => (
+                        <div key={hn.id} className="row-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                          <span className="badge badge-brass">{hn.date} • {hn.barberName}</span>
+                          <div style={{ fontSize: 13 }}>Yanlar: {hn.sides} | Üst: {hn.top}</div>
+                          <div style={{ fontSize: 12.5, color: 'var(--brass-light)' }}>Not: {hn.note}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <form onSubmit={handleAddHairNote} style={{ display: 'grid', gap: 8 }}>
+                      <input placeholder="Yanlar" value={newNoteForm.sides} onChange={(e) => setNewNoteForm({ ...newNoteForm, sides: e.target.value })} />
+                      <input placeholder="Üstler" value={newNoteForm.top} onChange={(e) => setNewNoteForm({ ...newNoteForm, top: e.target.value })} />
+                      <input placeholder="Özel not" value={newNoteForm.note} onChange={(e) => setNewNoteForm({ ...newNoteForm, note: e.target.value })} />
+                      <button type="submit" className="btn-brass">
+                        <NotebookPen size={15} /> Kesim Notu Kaydet
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {barberSubTab === 'reminders' && (
+                  <div className="row-list">
+                    {dueCustomers.map((c) => (
+                      <div key={c.id} className="row-item">
+                        <div>
+                          <strong>{c.name}</strong>
+                          <div style={{ fontSize: 12, color: 'var(--amber)' }}>{c.lastVisitDaysAgo} gün oldu</div>
+                        </div>
+                        <button
+                          className="btn-brass"
+                          style={{ padding: '7px 12px', fontSize: 12 }}
+                          onClick={() => { triggerHaptic('light'); showToast(`${c.name} için hatırlatma gönderildi!`); }}
+                        >
+                          <BellRing size={13} /> Yerini Ayıralım mı?
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {barberSubTab === 'payout' && (
+                  <div className="row-list">
+                    {payoutSummary.map((row) => (
+                      <div key={row.id} className="row-item">
+                        <div>
+                          <strong>#{row.chairNo} {row.name}</strong>
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                            {row.cutCount} tıraş • Hizmet: {row.serviceRevenue} ₺ • Ürün: {row.productRevenue} ₺
+                          </div>
+                        </div>
+                        <strong style={{ color: 'var(--brass-light)', fontSize: 16 }}>
+                          <Wallet size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                          {row.barberShare} ₺
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {moreSection === 'nfc' && (
+              <div className="row-list">
+                <div className="row-item">
+                  <div>
+                    <strong><Wifi size={14} /> Wi-Fi: {SHOP_INFO.wifiSsid}</strong>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Şifre: {SHOP_INFO.wifiPass}</div>
+                  </div>
+                  <button className="btn-outline" onClick={() => handleCopy(SHOP_INFO.wifiPass, 'Wi-Fi şifresi')}>Kopyala</button>
+                </div>
+                <div className="row-item">
+                  <div>
+                    <strong><CreditCard size={14} /> IBAN</strong>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{SHOP_INFO.iban}</div>
+                  </div>
+                  <button className="btn-outline" onClick={() => handleCopy(SHOP_INFO.iban, 'IBAN')}>Kopyala</button>
+                </div>
+                <div className="row-item">
+                  <strong><Star size={14} /> Google Yorumu Bırak</strong>
+                  <button className="btn-brass" style={{ padding: '7px 12px', fontSize: 12 }} onClick={() => { triggerHaptic('light'); showToast('Google Yorum sayfasına yönlendiriliyor...'); }}>
+                    Yorum Yap
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
 
+      {/* ALT SABİT MENÜ */}
+      <nav className="bottom-nav">
+        <button className={`bottom-nav-btn ${activeTab === 'booking' ? 'active' : ''}`} onClick={() => handleTabChange('booking')}>
+          <CalendarCheck size={19} />
+          <span>Randevu</span>
+        </button>
+        <button className={`bottom-nav-btn ${activeTab === 'styles' ? 'active' : ''}`} onClick={() => handleTabChange('styles')}>
+          <Sparkles size={19} />
+          <span>Stiller</span>
+        </button>
+        <button className={`bottom-nav-btn ${activeTab === 'products' ? 'active' : ''}`} onClick={() => handleTabChange('products')}>
+          <ShoppingBag size={19} />
+          <span>Ürünler</span>
+        </button>
+        <button className={`bottom-nav-btn ${activeTab === 'cart' ? 'active' : ''}`} onClick={() => handleTabChange('cart')}>
+          <ShoppingCart size={19} />
+          <span>Sepet</span>
+          {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+        </button>
+        <button className={`bottom-nav-btn ${activeTab === 'more' ? 'active' : ''}`} onClick={() => handleTabChange('more')}>
+          <Menu size={19} />
+          <span>Diğer</span>
+        </button>
+      </nav>
+
       {toast && (
         <div className="toast">
-          <Check size={18} color="var(--gold)" />
+          <Check size={16} color="var(--brass-light)" />
           <span>{toast}</span>
         </div>
       )}
