@@ -4,6 +4,8 @@
     "production": { "autoIncrement": true }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": { "ascAppId": "6843047273", "appleTeamId": "LDAHWJ8KJ6" }
+    }
   }
 }
