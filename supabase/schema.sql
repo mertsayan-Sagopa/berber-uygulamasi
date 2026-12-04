@@ -233,6 +233,10 @@ insert into products (id, name, price) values
   ('p5', 'Kafeinli Dökülme Karşıtı Şampuan', 340),
   ('p6', 'Tıraş Sonrası Yatıştırıcı Balsam', 275),
   ('p7', 'Pudra Hacim Wax (20g)', 240),
-  ('p8', 'Bıyık & Sakal Şekillendirici Balm', 230);
+  ('p8', 'Bıyık & Sakal Şekillendirici Balm', 230),
+  ('p9', 'Parlak Pomad (100ml)', 300),
+  ('p10', 'Bıyık Waxı (15g)', 180),
+  ('p11', 'Ahşap Sakal Tarağı', 160),
+  ('p12', 'Tıraş Fırçası', 390);
 
 commit;

@@ -62,7 +62,7 @@ export const PRODUCTS = [
     name: 'Mat Kil Wax (100ml)',
     category: 'Saç Şekillendirme',
     price: 320,
-    imageUrl: 'https://images.unsplash.com/photo-1626808642875-0aa545482dfb?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p1.jpg',
     desc: 'Doğal mat görünüm, gün boyu güçlü tutuş.',
   },
   {
@@ -70,7 +70,7 @@ export const PRODUCTS = [
     name: 'Argan & Sedir Sakal Yağı (50ml)',
     category: 'Sakal Bakımı',
     price: 290,
-    imageUrl: 'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p2.jpg',
     desc: 'Sakalı yumuşatır, cilt kuruluğunu önler.',
   },
   {
@@ -78,7 +78,7 @@ export const PRODUCTS = [
     name: 'Deniz Tuzu Hacim Spreyi (200ml)',
     category: 'Saç Şekillendirme',
     price: 260,
-    imageUrl: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p3.jpg',
     desc: 'Fön öncesi doğal doku ve dolgunluk sağlar.',
   },
   {
@@ -86,7 +86,7 @@ export const PRODUCTS = [
     name: 'Siyah Detoks Maske (150ml)',
     category: 'Cilt Bakımı',
     price: 210,
-    imageUrl: 'https://images.unsplash.com/photo-1570194065650-d99fb4b8ccb0?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p4.jpg',
     desc: 'Gözenekleri arındırır, siyah noktaları azaltır.',
   },
   {
@@ -94,7 +94,7 @@ export const PRODUCTS = [
     name: 'Kafeinli Dökülme Karşıtı Şampuan',
     category: 'Saç Bakımı',
     price: 340,
-    imageUrl: 'https://images.unsplash.com/photo-1535585209827-a15fcfe4c7ee?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p5.jpg',
     desc: 'Saç köklerini canlandırır, günlük kullanıma uygun.',
   },
   {
@@ -102,7 +102,7 @@ export const PRODUCTS = [
     name: 'Tıraş Sonrası Yatıştırıcı Balsam',
     category: 'Cilt Bakımı',
     price: 275,
-    imageUrl: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p6.jpg',
     desc: 'Alkolsüz formül, kızarıklık ve tahrişi önler.',
   },
   {
@@ -110,7 +110,7 @@ export const PRODUCTS = [
     name: 'Pudra Hacim Wax (20g)',
     category: 'Saç Şekillendirme',
     price: 240,
-    imageUrl: 'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p7.jpg',
     desc: 'Ağırlık yapmadan anında hacim ve matlık verir.',
   },
   {
@@ -118,8 +118,40 @@ export const PRODUCTS = [
     name: 'Bıyık & Sakal Şekillendirici Balm',
     category: 'Sakal Bakımı',
     price: 230,
-    imageUrl: 'https://images.unsplash.com/photo-1585232351009-aa87416fca90?w=400&h=300&fit=crop',
+    imageUrl: '/images/products/p8.jpg',
     desc: 'Doğal balmumu ile gün boyu formunu korur.',
+  },
+  {
+    id: 'p9',
+    name: 'Parlak Pomad (100ml)',
+    category: 'Saç Şekillendirme',
+    price: 300,
+    imageUrl: '/images/products/p9.jpg',
+    desc: 'Klasik taramalar için parlak bitiş ve güçlü tutuş.',
+  },
+  {
+    id: 'p10',
+    name: 'Bıyık Waxı (15g)',
+    category: 'Sakal Bakımı',
+    price: 180,
+    imageUrl: '/images/products/p10.jpg',
+    desc: 'Bıyık uçlarını gün boyu şekilde tutar.',
+  },
+  {
+    id: 'p11',
+    name: 'Ahşap Sakal Tarağı',
+    category: 'Aksesuar',
+    price: 160,
+    imageUrl: '/images/products/p11.jpg',
+    desc: 'Elektriklenme yapmadan sakalı açar ve şekillendirir.',
+  },
+  {
+    id: 'p12',
+    name: 'Tıraş Fırçası',
+    category: 'Aksesuar',
+    price: 390,
+    imageUrl: '/images/products/p12.jpg',
+    desc: 'Yoğun köpük hazırlar, sakalı tıraşa yumuşatır.',
   },
 ];
 
@@ -129,11 +161,9 @@ export const STYLE_CATALOG = [
     name: 'Mid Skin Fade',
     category: 'Modern Saç',
     duration: 40,
-    description: 'Kulak hizasından sıfırlanan temiz geçiş, üstte dokulu makas kesimi.',
+    description: 'Kulak hizasından sıfırlanan temiz geçiş, üstte dokulu kesim.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?w=450&h=350&fit=crop' },
-      { label: 'Arka', url: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=450&h=350&fit=crop' },
+      { label: 'Yan', url: '/images/styles/st1-yan.jpg' },
     ],
   },
   {
@@ -141,11 +171,10 @@ export const STYLE_CATALOG = [
     name: 'French Crop',
     category: 'Modern Saç',
     duration: 35,
-    description: 'Yanlar taper fade, üstler kısa ve öne doğru dokulu kakül.',
+    description: 'Yanlar fade, üstler kısa ve öne doğru dokulu kakül.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1593702288056-7927b442d0fa?w=450&h=350&fit=crop' },
-      { label: 'Arka', url: 'https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=450&h=350&fit=crop' },
+      { label: 'Ön', url: '/images/styles/st2-on.jpg' },
+      { label: 'Yan', url: '/images/styles/st2-yan.jpg' },
     ],
   },
   {
@@ -153,22 +182,19 @@ export const STYLE_CATALOG = [
     name: 'Klasik Yan Ayrım',
     category: 'Klasik Saç',
     duration: 35,
-    description: 'Zamansız makas kesimi, doğal ense ve net ayrım çizgisi.',
+    description: 'Net ayrım çizgisiyle yana taranan zamansız kesim.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=450&h=350&fit=crop' },
-      { label: 'Arka', url: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=450&h=350&fit=crop' },
+      { label: 'Yan', url: '/images/styles/st3-yan.jpg' },
     ],
   },
   {
     id: 'st4',
-    name: 'Buzz Cut + Keskin Hat',
+    name: 'Buzz Cut',
     category: 'Modern Saç',
     duration: 25,
-    description: 'Üstler 3 numara eşit, yanlar sıfır fade ve net alın çizgisi.',
+    description: 'Her yerde kısa ve eşit, bakımı kolay kesim.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1534030347209-467a5b0ad3e6?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=450&h=350&fit=crop' },
+      { label: 'Ön', url: '/images/styles/st4-on.jpg' },
     ],
   },
   {
@@ -176,10 +202,9 @@ export const STYLE_CATALOG = [
     name: 'Modern Pompadour',
     category: 'Klasik Saç',
     duration: 45,
-    description: 'Ön kısımda hacimli kalkış, yanlarda kademeli temiz geçiş.',
+    description: 'Ön kısımda hacimli kalkış, yanlarda kademeli geçiş.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=450&h=350&fit=crop' },
+      { label: 'Ön', url: '/images/styles/st5-on.jpg' },
     ],
   },
   {
@@ -187,10 +212,9 @@ export const STYLE_CATALOG = [
     name: 'Low Taper Fade',
     category: 'Modern Saç',
     duration: 35,
-    description: 'Sadece favori ve ense bölgesinde yumuşak geçiş, üstler doğal.',
+    description: 'Favori ve ensede yumuşak geçiş, üstler dalgalı.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1504257432389-52343af06ae3?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=450&h=350&fit=crop' },
+      { label: 'Yan', url: '/images/styles/st6-yan.jpg' },
     ],
   },
   {
@@ -198,10 +222,50 @@ export const STYLE_CATALOG = [
     name: 'Modern Mullet',
     category: 'Modern Saç',
     duration: 45,
-    description: 'Yanlar kısa fade, ense ve üstler katlı ve hareketli.',
+    description: 'Yanlar kısa, ense uzun ve katlı.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1531384441138-2736e62e0919?w=450&h=350&fit=crop' },
+      { label: 'Ön', url: '/images/styles/st7-on.jpg' },
+      { label: 'Yan', url: '/images/styles/st7-yan.jpg' },
+    ],
+  },
+  {
+    id: 'st11',
+    name: 'Kıvırcık Taper',
+    category: 'Modern Saç',
+    duration: 40,
+    description: 'Kıvırcık dokuyu koruyan, ensesi inceltilmiş kesim.',
+    images: [
+      { label: 'Yan', url: '/images/styles/st11-yan.jpg' },
+    ],
+  },
+  {
+    id: 'st12',
+    name: 'Kıvırcık Fade',
+    category: 'Modern Saç',
+    duration: 40,
+    description: 'Üstte serbest bukleler, yanlarda belirgin fade.',
+    images: [
+      { label: 'Yan', url: '/images/styles/st12-yan.jpg' },
+    ],
+  },
+  {
+    id: 'st13',
+    name: 'Dokulu Quiff',
+    category: 'Modern Saç',
+    duration: 40,
+    description: 'Önde yukarı ve geriye yönlendirilen dokulu hacim.',
+    images: [
+      { label: 'Ön', url: '/images/styles/st13-on.jpg' },
+    ],
+  },
+  {
+    id: 'st14',
+    name: 'Buzz Fade',
+    category: 'Modern Saç',
+    duration: 30,
+    description: 'Kısa üst ve sıfıra inen yan geçiş.',
+    images: [
+      { label: 'Yan', url: '/images/styles/st14-yan.jpg' },
     ],
   },
   {
@@ -209,10 +273,9 @@ export const STYLE_CATALOG = [
     name: 'Keskin Kirli Sakal',
     category: 'Sakal',
     duration: 25,
-    description: 'Yanak ve boyun hattı ustura ile netleştirilmiş 4mm sakal.',
+    description: 'Yanak ve boyun hattı netleştirilmiş kısa sakal.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1567894340315-735d7c361db0?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1552374196-c4e7ffc6e126?w=450&h=350&fit=crop' },
+      { label: 'Yan', url: '/images/styles/st8-yan.jpg' },
     ],
   },
   {
@@ -220,10 +283,9 @@ export const STYLE_CATALOG = [
     name: 'İtalyan Sakal',
     category: 'Sakal',
     duration: 30,
-    description: 'Çenede dolgunluk bırakan, yanaklarda incelen klasik form.',
+    description: 'Çenede dolgunluk bırakan, yanaklarda incelen form.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=450&h=350&fit=crop' },
-      { label: 'Yan', url: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=450&h=350&fit=crop' },
+      { label: 'Ön', url: '/images/styles/st9-on.jpg' },
     ],
   },
   {
@@ -231,10 +293,50 @@ export const STYLE_CATALOG = [
     name: 'Klasik Ustura & Sıcak Havlu',
     category: 'Sakal',
     duration: 30,
-    description: 'Buhar ve sıcak havlu eşliğinde pürüzsüz sinekkaydı tıraş.',
+    description: 'Köpük ve ustura ile temiz hatlı tıraş.',
     images: [
-      { label: 'Ön', url: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=450&h=350&fit=crop' },
+      { label: 'Ön', url: '/images/styles/st10-on.jpg' },
+    ],
+  },
+  {
+    id: 'st15',
+    name: 'Uzun Dolgun Sakal',
+    category: 'Sakal',
+    duration: 35,
+    description: 'Uzunluk korunarak şekillendirilen gür sakal.',
+    images: [
+      { label: 'Ön', url: '/images/styles/st15-on.jpg' },
+      { label: 'Yan', url: '/images/styles/st15-yan.jpg' },
+    ],
+  },
+  {
+    id: 'st16',
+    name: 'Fade Geçişli Sakal',
+    category: 'Sakal',
+    duration: 30,
+    description: 'Favoriden başlayan geçişle birleşen dolgun sakal.',
+    images: [
+      { label: 'Yan', url: '/images/styles/st16-yan.jpg' },
+    ],
+  },
+  {
+    id: 'st17',
+    name: 'Klasik Orta Sakal',
+    category: 'Sakal',
+    duration: 25,
+    description: 'Bıyıkla bütünleşen, düzenli orta boy sakal.',
+    images: [
+      { label: 'Ön', url: '/images/styles/st17-on.jpg' },
+    ],
+  },
+  {
+    id: 'st18',
+    name: 'Sivri Uçlu Sakal',
+    category: 'Sakal',
+    duration: 30,
+    description: 'Yanlar kısa, çene ucuna doğru uzayan form.',
+    images: [
+      { label: 'Ön', url: '/images/styles/st18-on.jpg' },
     ],
   },
 ];
-

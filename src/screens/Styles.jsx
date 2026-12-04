@@ -2,11 +2,12 @@ import { STYLE_CATALOG } from '../data/mockData';
 import { triggerHaptic } from '../utils/haptics';
 
 export default function Styles({ styleFilter, setStyleFilter, activeAngles, setActiveAngles, handleSelectStyleForBooking }) {
+  const shown = STYLE_CATALOG.filter((s) => styleFilter === 'Tümü' || s.category === styleFilter);
   return (
           <div>
             <h2 className="serif" style={{ fontSize: 22, marginBottom: 4 }}>Stil & Model Kataloğu</h2>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
-              Ön, yan ve arka açıları inceleyip istediğiniz modeli randevunuza ekleyin.
+              Modeli inceleyip randevunuza ekleyin. Birden fazla açısı olanlarda açı değiştirebilirsiniz.
             </p>
 
             <div className="filter-pills">
@@ -24,14 +25,20 @@ export default function Styles({ styleFilter, setStyleFilter, activeAngles, setA
               ))}
             </div>
 
+            {[
+              ['Saç Modelleri', shown.filter((s) => s.category !== 'Sakal')],
+              ['Sakal Modelleri', shown.filter((s) => s.category === 'Sakal')],
+            ].map(([title, group]) => group.length > 0 && (
+            <section key={title} style={{ marginBottom: 20 }}>
+            <h3 className="serif" style={{ fontSize: 17, marginBottom: 10 }}>{title}</h3>
             <div className="catalog-grid">
-              {STYLE_CATALOG.filter((s) => styleFilter === 'Tümü' || s.category === styleFilter).map((style) => {
+              {group.map((style) => {
                 const angleIdx = activeAngles[style.id] || 0;
                 const currentImg = style.images[angleIdx] || style.images[0];
                 return (
                   <div key={style.id} className="catalog-item">
                     <div className="catalog-img-wrap">
-                      <img src={currentImg.url} alt={style.name} className="catalog-img" />
+                      <img loading="lazy" src={currentImg.url} alt={style.name} className="catalog-img" />
                       {style.images.length > 1 && (
                         <div className="angle-dots">
                           {style.images.map((img, idx) => (
@@ -69,6 +76,8 @@ export default function Styles({ styleFilter, setStyleFilter, activeAngles, setA
                 );
               })}
             </div>
+            </section>
+            ))}
           </div>
   );
 }
