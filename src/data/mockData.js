@@ -1,13 +1,13 @@
 export const SHOP_INFO = {
-  name: 'Makas & Usta',
-  subtitle: 'Kadıköy • Bağdat Cad. 142/B',
+  name: 'Kanso',
+  subtitle: 'Kadıköy',
   wifiSsid: 'MakasUsta_5G',
   wifiPass: 'tras2026!',
   iban: 'TR42 0006 2001 4820 0006 2948 11',
   ibanOwner: 'Makas & Usta Erkek Kuaförlüğü Ltd.',
   instagramUrl: 'https://instagram.com',
   tiktokUrl: 'https://tiktok.com',
-  mapsUrl: 'https://maps.google.com',
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Ba%C4%9Fdat+Caddesi+142+Kad%C4%B1k%C3%B6y',
 };
 
 export const SERVICES = [

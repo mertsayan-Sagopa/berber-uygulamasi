@@ -1,10 +1,11 @@
 {
-  "name": "berber-uygulamas-",
+  "name": "kanso",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"

@@ -510,3 +510,46 @@ textarea:focus {
   gap: 8px;
   max-width: 92vw;
 }
+
+/* Üst başlık aksiyonları */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-cart {
+  position: relative;
+}
+
+.header-cart .cart-badge {
+  top: -4px;
+  right: -4px;
+}
+
+/* Kart ve satır düğmeleri */
+button.barber-mini-card,
+button.row-item {
+  color: inherit;
+}
+
+button.row-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+button.row-item.selected-row {
+  background: var(--brass-dim);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--brass-light);
+  outline-offset: 2px;
+}
+
+.topbar-actions .badge {
+  white-space: nowrap;
+}
